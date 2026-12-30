@@ -1,12 +1,12 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm');
 const source=require('node:fs').readFileSync('Code.gs','utf8');
-function simulate(action,{busy=false,failOpen=false,failRead=false,limited=false}={}){
+function simulate(action,{slot='PWA_TOKEN',busy=false,failOpen=false,failRead=false,limited=false}={}){
  const log=[],trace=[];
  let held=false;
  const lock={tryLock(ms){trace.push(ms);return held=!busy},hasLock:()=>held,releaseLock(){trace.push('release');held=false}};
  const ctx=vm.createContext({
   LockService:{getScriptLock:()=>lock},
-  PropertiesService:{getScriptProperties:()=>({getProperty:k=>({PWA_TOKEN:'mock',SPREADSHEET_ID:'test'})[k]})},
+  PropertiesService:{getScriptProperties:()=>({getProperty:k=>({[slot]:'mock',SPREADSHEET_ID:'test'})[k]})},
   ContentService:{MimeType:{JSON:'json'},createTextOutput:s=>({setMimeType:()=>({getContent:()=>s})})},
   console:{log:m=>log.push(JSON.parse(m))},
   SpreadsheetApp:{openById(){trace.push(held?'exclusive':'concurrent');if(failOpen)throw Error('private');return {}}}
@@ -49,5 +49,14 @@ test('diagnostics identify the failing phase without raw exceptions or record da
   assert.equal(result.success,false);
   assert.doesNotMatch(JSON.stringify({log,result}),/private|mock/);
   if(stage==='record')assert.match(result.message,/Check the spreadsheet before retrying/);
+ }
+});
+
+test('only the app credential can read history even when the dashboard loads',()=>{
+ for(const slot of ['PWA_TOKEN','API_TOKEN','SIRI_TOKEN']){
+  assert.equal(simulate('today',{slot}).result.success,true);
+  const history=simulate('care_week',{slot});
+  assert.equal(history.result.success,slot==='PWA_TOKEN');
+  if(slot!=='PWA_TOKEN')assert.ok(!history.trace.includes('free handler'));
  }
 });
