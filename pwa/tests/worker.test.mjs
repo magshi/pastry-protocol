@@ -173,3 +173,14 @@ test('encrypted connection survives reload, is isolated, and detects corruption'
  assert.equal((await worker.fetch(req({action:'connection_status'}))).status,503);
 
 });
+
+test('private manifest uses same-origin credentials and remains available',async()=>{
+ const url='https://example.org/';
+ const page=await (await worker.fetch(new Request(url))).text();
+ const link=page.match(/<link rel="manifest"[^>]*>/)?.[0];
+ assert.match(link,/crossorigin="use-credentials"/);
+ assert.match(link,/href="\/manifest.webmanifest"/);
+ const manifest=await worker.fetch(new Request(url+'manifest.webmanifest'));
+ assert.equal(manifest.status,200);
+ assert.ok((await manifest.json()).name);
+});
