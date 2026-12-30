@@ -1,125 +1,135 @@
 const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#280921"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" crossorigin="use-credentials" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/portrait-192.png"><link rel="icon" href="/portrait-192.png"><link rel="stylesheet" href="/style.css"><title>Croissant</title></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#1d101b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" crossorigin="use-credentials" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/portrait-192.png"><link rel="icon" href="/portrait-192.png"><link rel="stylesheet" href="/style.css"><title>Croissant</title></head>
 <body><main>
-<header><img src="/hero.jpg" alt="Illustrated portrait of Croissant"><h1>Croissant</h1><button class="gear" id="settingsBtn" aria-label="Connection settings" title="Connection settings"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2 3.5-2 1.8v5l2 1.8-2 3.5-2.4-1.3-2 .9L14 22h-4l-.6-2.6-2-.9L5 19.8l-2-3.5 2-1.8v-5L3 7.7l2-3.5 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.5"/></svg></button></header>
+<header><img src="/hero.jpg" alt="Illustrated portrait of Croissant"><h1>Croissant</h1><button class="gear" id="settingsBtn" aria-label="Settings" title="Settings"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2 3.5-2 1.8v5l2 1.8-2 3.5-2.4-1.3-2 .9L14 22h-4l-.6-2.6-2-.9L5 19.8l-2-3.5 2-1.8v-5L3 7.7l2-3.5 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.5"/></svg></button></header>
 <div class="dayline"><span id="date"></span><span id="spinner" aria-label="Syncing" role="status"></span></div>
-<dialog id="setup" class="sheet" aria-labelledby="stitle"><div class="sectionhead"><h2 id="stitle">Sheet connection</h2><button id="done">Done</button></div>
-<p id="connection">Checking connection…</p>
+<dialog id="setup" class="sheet" aria-labelledby="stitle"><div class="sectionhead"><h2 id="stitle">Settings</h2><button id="done">Done</button></div>
+<p id="vial" hidden></p><h3>Sheet connection</h3><p id="connection">Checking connection…</p>
 <p id="setupStatus" role="status"></p><p class="small" id="lastSync">No successful sync this session.</p>
 <button type="button" class="secondary" id="syncBtn">Refresh</button><p class="small">Log insulin only after giving it. The sheet records the current time. Nothing is queued offline.</p><p class="small">This browser remembers today’s dashboard for faster reopening. Saved readings are unverified until the sheet refreshes.</p><button type="button" id="clearSaved" class="secondary">Clear saved dashboard</button></dialog><p id="offline" role="status" hidden>Sheet unavailable. Open Settings to refresh.</p>
-<section id="log" hidden><section class="panel stats"><div><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12ZM8.5 14q0 3 3 3.5"/></svg>Last glucose<output id="bgStat">…</output></div><div><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 22l5-5m-2-2 10-10 4 4-10 10zM13 3l8 8M17 7l4-4m-2-2 4 4M9 11l2 2m1-5 2 2"/></svg>Last insulin<output id="doseStat">…</output></div></section><div class="status ok" role="status" id="receipt"></div><div id="sync"><p id="notice" role="status"></p><div id="retryActions" hidden><span id="sheetSlot"></span><button id="retry" type="button">Retry</button></div></div>
-<div class="cycle am"><div class="cycleheader"><span class="cycleicon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><circle cx="20" cy="20" r="8.4"/><g transform="rotate(0 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(45 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(90 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(135 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(180 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(225 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(270 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(315 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g></svg></span><h3>Morning (AM)</h3></div><form data-action="am_preshot" class="entry"><label for="amBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="amBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="am_insulin" class="entry"><label for="amDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="amDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
-<div class="cycle pm"><div class="cycleheader"><span class="cycleicon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><path d="M20 4.5A15.6 15.6 0 1 0 35.5 23C23 31 10 16 20 4.5Z"/><g fill="currentColor" stroke="none"><path d="M28 4q.5 7 5 7-4.5 0-5 7-.5-7-5-7 4.5 0 5-7M36 13q.3 4 3 4-2.7 0-3 4-.3-4-3-4 2.7 0 3-4"/><circle cx="22" cy="18" r="1"/></g></svg></span><h3>Evening (PM)</h3></div><form data-action="pm_preshot" class="entry"><label for="pmBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="pmBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="pm_insulin" class="entry"><label for="pmDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="pmDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
-<button class="primary" id="openmid">+ Mid-cycle reading</button><section class="panel mid"><div class="cycleheader"><span class="cycleicon">◷</span><h3>Mid-cycle glucose</h3></div><form data-action="mid_cycle" class="entry"><label for="midBg">Glucose reading</label><div class="fieldrow"><div class="field"><input id="midBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Preview</button></div><p class="small hint">Uses the last recorded shot to find the right +hour column.</p><p class="status" role="status"></p></form></section>
-<button id="opennote"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/></svg> Add a remark</button><section class="panel remarks"><h2>Remarks</h2><form data-action="remarks" class="entry"><label for="remark">Add a note</label><div id="topics" aria-label="Remark prompts"><button type="button">Appetite</button><button type="button">Medication</button><button type="button">Stool</button><button type="button">Ketones</button></div><textarea id="remark" rows="3" maxlength="2000" placeholder="Appetite, medication, symptoms…" required></textarea><button class="primary" type="submit">Save remark</button><p class="small hint">Appends a timestamped note to today's remarks.</p><p class="status" role="status"></p></form></section>
-<p id="vial" hidden></p><div class="utilities"><!--sheet-link--></div><details id="week" class="panel latest"><summary>Glucose history</summary><div id="range"><button type="button" aria-pressed="true">7 days</button><button type="button" aria-pressed="false">14 days</button></div><p id="weekState" role="status"></p><div id="weekData"></div></details><details class="panel latest"><summary>Today’s entries</summary><h2>On the sheet today</h2><p id="today" role="status"></p><div class="sectionhead"><h2>Latest records</h2><button class="secondary" id="refresh">Refresh</button></div><p id="lastGlucose">Glucose: not loaded</p><p id="lastInsulin">Insulin: not loaded</p><p class="small">Records may be stale. Check the sheet or your own administration records before making treatment decisions.</p></details>
+<section id="log" hidden><section class="panel stats"><div>Last glucose<output id="bgStat">…</output></div><div>Last insulin<output id="doseStat">…</output></div></section><div class="status ok" role="status" id="receipt"></div><div id="sync"><p id="notice" role="status"></p><div id="retryActions" hidden><span id="sheetSlot"></span><button id="retry" type="button">Retry</button></div></div>
+<div class="cycle am"><div class="cycleheader"><span class="cycleicon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><circle cx="20" cy="20" r="8.4"/><g transform="rotate(0 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(45 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(90 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(135 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(180 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(225 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(270 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(315 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g></svg></span><h3>Morning</h3></div><form data-action="am_preshot" class="entry"><label for="amBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="amBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><form data-action="am_insulin" class="entry"><label for="amDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="amDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
+<div class="cycle pm"><div class="cycleheader"><span class="cycleicon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><path d="M20 4.5A15.6 15.6 0 1 0 35.5 23C23 31 10 16 20 4.5Z"/><g fill="currentColor" stroke="none"><path d="M28 4q.5 7 5 7-4.5 0-5 7-.5-7-5-7 4.5 0 5-7M36 13q.3 4 3 4-2.7 0-3 4-.3-4-3-4 2.7 0 3-4"/><circle cx="22" cy="18" r="1"/></g></svg></span><h3>Evening</h3></div><form data-action="pm_preshot" class="entry"><label for="pmBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="pmBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><form data-action="pm_insulin" class="entry"><label for="pmDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="pmDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
+<div class="actions"><button id="openmid"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12ZM8.5 14q0 3 3 3.5"/></svg> Log mid-cycle</button><button id="opennote"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/></svg> Add remark</button></div>
+<section class="panel mid"><div class="cycleheader"><span class="cycleicon">◷</span><h3>Mid-cycle glucose</h3></div><form data-action="mid_cycle" class="entry"><label for="midBg">Glucose reading</label><div class="fieldrow"><div class="field"><input id="midBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Preview</button></div><p class="small hint">Uses the last recorded shot to find the right +hour column.</p><p class="status" role="status"></p></form></section>
+<section class="panel remarks"><h2>Remarks</h2><form data-action="remarks" class="entry"><label for="remark">Add a note</label><div id="topics" aria-label="Remark prompts"><button type="button">Appetite</button><button type="button">Medication</button><button type="button">Stool</button><button type="button">Ketones</button></div><textarea id="remark" rows="3" maxlength="2000" placeholder="Appetite, medication, symptoms…" required></textarea><button class="primary" type="submit">Save remark</button><p class="small hint">Appends a timestamped note to today's remarks.</p><p class="status" role="status"></p></form></section>
+<details id="week" class="panel latest"><summary>Glucose history</summary><div id="range"><button type="button" aria-pressed="true">7 days</button><button type="button" aria-pressed="false">14 days</button></div><p id="weekState" role="status"></p><div id="weekData"></div></details><details class="panel latest"><summary>Today’s entries</summary><h2>On the sheet today</h2><p id="today" role="status"></p><div class="sectionhead"><h2>Latest records</h2><button class="secondary" id="refresh">Refresh</button></div><p id="lastGlucose">Glucose: not loaded</p><p id="lastInsulin">Insulin: not loaded</p><p class="small">Records may be stale. Check the sheet or your own administration records before making treatment decisions.</p></details>
+<div class="utilities"><!--sheet-link--></div>
 </section>
 </main>
 <dialog id="confirm"><form method="dialog"><h2>Confirm insulin record</h2><p id="confirmText"></p><p class="small">Only confirm if you have already given this exact dose to Croissant.</p><div class="buttonrow"><button class="secondary" value="cancel">Cancel</button><button class="primary" value="confirm">Yes, already given</button></div></form></dialog>
 <dialog id="midConfirm" aria-labelledby="midConfirmTitle"><h2 id="midConfirmTitle">Confirm glucose record</h2><p id="midConfirmText"></p><div class="buttonrow"><button type="button" class="secondary" id="midCancel">Cancel</button><button type="button" class="primary" id="midSave">Save reading</button></div></dialog>
 <script src="/app.js" defer></script></body></html>`;
-const css = `*{box-sizing:border-box} [hidden]{display:none!important}:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#202d28;background:#280921;line-height:1.45;color-scheme:light}body{margin:0}main{max-width:520px;margin:auto;padding:max(22px,env(safe-area-inset-top)) 18px max(30px,env(safe-area-inset-bottom))}header,.brand,.dayline,.sectionhead,.cycleheader,.fieldrow,.buttonrow{display:flex;align-items:center;gap:12px}header,.dayline,.sectionhead{justify-content:space-between}header{margin-bottom:20px}.brand img{border-radius:14px}h1{font-size:28px;line-height:1.05;margin:0;letter-spacing:-1px}h2{font-size:20px;letter-spacing:-.35px;margin:0}h3{font-size:19px;margin:0}.sub{font-size:15px;color:#66746a;margin:3px 0 0}.dayline{margin:12px 0 20px;font-size:14px;color:#55625a}.connection{background:#e7eae3;color:#415c4b;border-radius:100px;padding:5px 10px;font-weight:650;white-space:nowrap}.sectionhead{margin:0 0 12px}.cycle,.panel{border:1px solid #e0e3db;background:#fff;border-radius:20px;padding:18px;margin-bottom:14px;box-shadow:0 2px 7px #21392008}.cycleheader{margin-bottom:18px}.cycleicon{height:36px;width:36px;display:grid;place-items:center;background:#fff0d6;border-radius:12px;color:#a36814;font-size:25px}.pm .cycleicon{background:#e5eaf5;color:#455883}.entry label, label:not(.check){font-weight:650;display:block;font-size:15px;margin-bottom:8px}.field{display:flex;align-items:center;flex:1;min-width:0;border:1px solid #cbd3c9;background:#f9faf7;border-radius:12px;padding:0 12px}.field input{border:0;background:transparent;padding:11px 0;font-size:24px;min-width:0;width:100%;font-variant-numeric:tabular-nums;font-weight:600}.field span{font-size:14px;color:#536257;white-space:nowrap}.rule{height:1px;background:#e8ebe5;margin:15px 0}button,input,textarea{font:inherit}.mid .cycleicon{background:#e6eee5;color:#42654e}.remarks h2{margin-bottom:12px}.remarks textarea{width:100%;border:1px solid #cbd3c9;background:#f9faf7;border-radius:12px;padding:12px;font-size:16px;min-height:94px;resize:vertical;display:block;margin-bottom:10px}.remarks button{width:100%}.hint{margin:8px 0 0}button{cursor:pointer;min-height:48px;border:0;border-radius:12px;padding:10px 15px;font-size:15px;font-weight:700;touch-action:manipulation}button:disabled{opacity:.6;cursor:wait}.primary{background:#305c44;color:white;white-space:nowrap}.secondary,.gear{background:#e8ede6;color:#304c3a}.gear{width:46px;padding:0;font-size:24px}.fieldrow button{min-width:94px;align-self:stretch}.small{font-size:13px;color:#68766b}.foot{margin:16px 2px}.status{margin:7px 0 0;font-size:14px;font-weight:500;white-space:pre-wrap}.status:empty{display:none}.error{color:#a32b27}.ok{color:#326344}.panel>p{margin:10px 0 16px}#setup input:not([type=checkbox]){display:block;border:1px solid #cbd3c9;background:#fafbf8;border-radius:10px;padding:12px;width:100%;font-size:16px;margin-bottom:15px;min-height:48px}.check{display:flex;align-items:center;gap:7px;font-size:15px}.check input{width:20px;height:20px;accent-color:#305c44}.buttonrow{flex-wrap:wrap}.latest .sectionhead{margin-bottom:10px}.latest p{margin:10px 0;overflow-wrap:anywhere}.latest p+p:not(.small){border-top:1px solid #e8ebe5;padding-top:12px}dialog{max-width:min(90vw,400px);border:1px solid #dfe4dc;padding:22px;border-radius:20px;color:#202d28;background:#fff}dialog::backdrop{background:#14291c80}dialog p{margin:12px 0}dialog .buttonrow{justify-content:flex-end}:focus-visible{outline:3px solid #74a985;outline-offset:3px}@media(max-width:350px){main{padding-left:12px;padding-right:12px}.cycle,.panel{padding:14px}.fieldrow button{min-width:auto}.dayline{font-size:13px}} :root{color-scheme:dark;color:#eff6f0}.panel,.cycle,dialog{background:#192923;border-color:#34483e;color:#eff6f0}.small,.sub,.dayline,.field span{color:#b6cabe}.field,#setup input:not([type=checkbox]),.remarks textarea{background:#101b17;border-color:#466152;color:#fff}.field input{color:#fff}.primary{background:#a9e1b8;color:#123221}.secondary,.gear,.connection{background:#30483e;color:#d5ebdc}.rule{background:#35483f}.error{color:#ffa99e}.ok{color:#adeabd}#today{white-space:pre-line;line-height:1.8}.latest p+p:not(.small){border-color:#35483f}:root{background:#280921;color:#faf5ef}
-body{background:radial-gradient(ellipse 440px 270px at 45% 0,#382b38,transparent),#280921;min-height:100vh}
-header{padding:6px 0;margin-bottom:14px}.brand{gap:16px}.brand img{width:78px;height:78px;border-radius:50%;border:3px solid #211e27;box-shadow:0 0 0 1.5px #e8b9b6,0 6px 18px #0004}
-h1{font:italic 500 clamp(30px,9vw,42px)/1.1 Georgia,serif;letter-spacing:-1.2px}.sub{color:#edbfc3;letter-spacing:.04em;font-weight:500}
-.gear{border-radius:50%;background:#362e3b;color:#eed9dc}.dayline{border-top:1px solid #443945;padding-top:14px}
-.panel,.cycle,dialog{background:#24232e;border-color:#393846;color:#faf5ef}.panel,.cycle{box-shadow:0 5px 15px #08071120}
-.small,.dayline,.field span{color:#c2bdcb}
-.field,#setup input:not([type=checkbox]),.remarks textarea{background:#191922;border-color:#494755;color:#fff}
-.primary{background:#f1bec3;color:#38202b}.secondary{background:#403441;color:#f4dce2}
-.am .primary,.am .cycleicon{background:#cfdbb6;color:#29341d}.pm .primary,.pm .cycleicon{background:#b8d6ee;color:#1b3043}
-.mid .cycleicon{color:#f4c4cd;background:#483443}.connection{background:#353441;color:#d9d4e3}.connected,.ok{color:#cddfb7}.connected{background:#313b31}
-.rule{background:#3d3947}.latest p+p:not(.small){border-color:#3d3947}
-:focus-visible{outline-color:#f1bec3}::placeholder{color:#aaa4b4}
-@media(max-width:360px){.brand img{width:60px;height:60px}.brand{gap:10px}}
-:root{background:#280921;color:#ffefd9;color-scheme:dark}
-body{background:radial-gradient(ellipse at top,#380b2c,transparent 70%),#27081e;min-height:100vh}
-main{max-width:480px;padding: max(8px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
-header{display:block;position:relative;text-align:center;margin:0}
-header img{display:block;margin:auto;width:min(43vw,17vh,170px);height:auto;mask-image:radial-gradient(ellipse 52% 60%,black 83%,transparent 100%)}
-h1{font:italic 500 clamp(35px,5vh,46px)/1 Georgia,serif;letter-spacing:-2px;margin:-4px 0 5px}
-.gear{position:absolute;right:0;top:4px;background:none;color:#f5d9a6;font-size:27px}
-.dayline{justify-content:center;margin:0 0 15px;color:#f9e4d8;font-size:15px}
-.panel,.cycle,dialog{background:#4b2039;color:#fff0de;border:0;border-radius:17px;padding:14px 16px;margin-bottom:12px}
-.panel,.cycle{background:linear-gradient(115deg,#542440,#421c34)}
-h3,h2{font:italic 500 25px Georgia,serif;letter-spacing:0}
-.cycleheader{margin-bottom:9px;gap:10px}.cycle .cycleicon{background:none;color:#ffd58b;display:grid;place-items:center;width:32px;height:32px}
-.cycleheader b{margin-left:auto;color:#c7db99;font-size:21px}
-.pair,.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.pair button,.secondary{border:1px solid #eac593;background:none;color:#fff1dd;border-radius:30px;font-weight:500;font-size:16px;min-height:44px;padding:7px}
-.pair button[aria-expanded=true]{background:#673452}
-.pair span{align-self:center;font-size:14px;overflow-wrap:anywhere}
-.pair strong{display:block;font:500 21px/1.3 Georgia,serif;font-variant-numeric:tabular-nums}
-.pair span{padding:3px 0;text-align:center}
-.pair span small:first-child{color:#f4d7bc;font-size:13px;letter-spacing:.025em}
-.pair span strong em{font:400 13px system-ui;color:#efd6ca}
-.pair span .uncertain{font:400 14px/1.6 system-ui;color:#ffdb99}
-.stats{padding:14px 6px;gap:0;text-align:center}
-.stats>div{padding:0 5px;overflow-wrap:anywhere;font-size:14px}
-.stats>div+div{border-left:1px solid #b88a82}
-.stats strong{font:normal 39px/1.2 Georgia,serif}
-.stats small{display:block;font-size:13px;color:#f6dbce}
-.stats output{display:block;margin:3px 0}
-.primary,.am .primary,.pm .primary{background:#f3b9bb;color:#361027;border-radius:25px}
-.sheet-link{display:flex;align-items:center;justify-content:center;min-height:44px;color:#ffdb99;text-underline-offset:4px;font-size:16px}.sheet-link:focus-visible{outline-color:#ffdb99}
-#openmid,#opennote{width:100%;font-size:17px;min-height:50px}#opennote{background:none;color:#fce7cf;font-weight:500}
-.entry{margin-top:12px}.entry button{font-size:15px}
-.field,#setup input:not([type=checkbox]),.remarks textarea{background:#2f1125;border-color:#865269;color:#fff}
-.small,.field span{color:#ecd5d1}.status{overflow-wrap:anywhere}
-#topics{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
-#topics button{background:#35132b;color:#ffdfb2;padding:8px 12px;min-height:44px;border:1px solid #916078;border-radius:22px}
-.weekChart svg{width:100%;fill:#ffebd5;font-size:11px}
-.weekChart h3{margin:12px 0 4px}.legend{white-space:pre-wrap;color:#ffdfb2;font-size:14px}
-.weekRow{border-top:1px solid #89566b;padding:12px 0 0}
-.weekRow strong{color:#ffd58b}.weekRow p{line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;margin:4px 0 12px}
-.latest{margin-top:10px;font-size:15px}.latest summary{text-align:center;cursor:pointer;padding:4px}.latest .sectionhead{margin-top:16px}
-#connection{background:none;color:#edd6bf}#setup.sheet{margin:0 auto}
-#sync:has(#retryActions:not([hidden])){color:#ffdfa0;background:#513223;border-radius:15px;margin:0 0 12px;padding:12px 12px 2px}
-body:has(#retryActions:not([hidden])) #log>.utilities{display:none}
-#retryActions{display:flex;align-items:center;justify-content:center;gap:18px}
-#retry{background:none;color:#ffdf9f;text-decoration:underline;min-height:44px}
-#sync #notice{font-size:14px}#sync:has(#retryActions:not([hidden])) #notice{margin:0}
-.stats .age,.pair small{display:block;color:#e6c6ce;font-size:13px}
-.pair small{margin-top:2px}.pair span{line-height:1.35}
-.gear{display:grid;place-items:center;padding:0;width:44px;height:44px;color:#ffda94}
-.dayline{padding-top:8px;margin-bottom:10px}
-.cycle{padding:11px 14px}.stats{padding:11px 4px}.stats strong{font-size:34px}
-@media(max-height:760px){header img{width:13vh}.cycleheader{margin-bottom:5px}.cycle,.stats{margin-bottom:8px}}
-#notice{margin:0 0 10px;text-align:center}#notice:empty{display:none}
-@media(max-width:355px){.stats strong{font-size:30px}.pair button{font-size:14px}.cycle{padding:12px}}
-header{background:radial-gradient(ellipse 45% 75% at 50% 43%,#ac52652b,transparent)}
-.dayline{position:relative}.dayline:before,.dayline:after{content:"✦";color:#ebc285;font-size:11px}
-.stats svg,#opennote svg{vertical-align:-4px;margin-right:6px;color:#f4cd91}
-.stats output{min-height:68px}.stats>div{color:#efcfbd}.stats strong{color:#fff2df}
-.cycle:has(.cycleheader b:not(:empty)){background:linear-gradient(115deg,#472338,#392032);box-shadow:inset 0 0 0 1px #bad49430}
-.cycleheader b{color:#c4dbad}
-.syncing #spinner{position:absolute;right:3px;border:1.5px solid #ffdd9e4d;border-top-color:#ffdd9e;border-radius:50%;width:13px;height:13px;animation:turn 1s linear infinite}
+const css = `:root{
+ --paper:#1d101b;--ink:#fff0db;--muted:#d0b5b6;--rose:#f1afb1;--gold:#e3bc7c;
+ --rule:1px solid #e9c7b737;--column-gap:clamp(12px,5vw,24px);
+ color-scheme:dark;color:var(--ink);background:var(--paper);
+ font:400 100%/1.35 Baskerville,"Baskerville Old Face",Georgia,"Times New Roman",serif;
+ font-variant-numeric:lining-nums tabular-nums;
+}
+*{box-sizing:border-box}
+[hidden],.status:empty,#notice:empty{display:none!important}
+body,h1,h2,h3,p{margin:0}
+main{max-width:480px;margin:auto;padding:max(12px,env(safe-area-inset-top)) clamp(18px,6vw,28px) max(20px,env(safe-area-inset-bottom));overflow-wrap:anywhere}
+button,input,textarea{font:inherit;font-variant-numeric:inherit;color:inherit}
+button,.sheet-link,summary{cursor:pointer;touch-action:manipulation;min-height:44px}
+button{border:0;background:none;padding:0;color:var(--rose)}
+button:disabled{cursor:wait;opacity:.65}
+button:active,summary:active,.sheet-link:active{opacity:.72}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+h2,h3{font-size:1.63rem;font-weight:400;line-height:1.2}
+header,.dayline{position:relative;text-align:center}
+header img{display:block;margin:auto;width:clamp(100px,min(36vw,16svh),145px);height:auto;mask-image:radial-gradient(ellipse 53% 60%,black 79%,transparent 100%)}
+h1{font-size:clamp(2.35rem,11vw,3rem);font-style:italic;font-weight:400;line-height:1.08;letter-spacing:-.036em;margin-top:-.04em}
+.gear{position:absolute;right:-10px;top:0;color:var(--gold);width:44px;display:grid;place-items:center}
+.dayline{margin:4px 0 clamp(16px,2.7svh,26px);font-size:1.05rem;color:var(--muted)}
+.stats,.pair,.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--column-gap)}
+.stats{padding-bottom:18px;font-size:1.06rem;color:var(--muted)}
+.stats output{display:block;min-height:3.5rem;color:var(--ink);font-size:1rem}
+.stats strong,.pair strong,.addValue{font-weight:400;font-size:1.55rem;line-height:1.23}
+.stats strong{font-size:1.86rem}
+.stats em,.pair em{font-size:1rem;font-style:normal;color:#ebd6c9}
+.stats small,.pair small,.small,dialog .hint,.weekRow p{font-size:.95rem;color:var(--muted)}
+.stats small,.pair small{display:block}
+.stats .clock{display:flex;flex-wrap:wrap;column-gap:.25em;align-items:baseline}
+.age{white-space:nowrap}
+.age:not(:empty):before{content:"· "}
+.cycle,.actions,details,.weekRow{border-top:var(--rule)}
+.cycle{padding:15px 0}
+.cycleheader,.sectionhead,.actions button,.field,.buttonrow,#retryActions,#topics{display:flex;align-items:center;gap:10px}
+.cycleheader{margin-bottom:7px}
+.cycleicon{display:grid;place-items:center;color:var(--gold)}
+.cycleicon svg{height:27px;width:27px}
+.pair button,.pair>span{text-align:left;align-self:start;min-height:3.35rem;min-width:0}
+.pair button{display:block;width:100%}
+.pair small:first-child{font-size:1.05rem}
+.pair strong,.addValue{display:block}
+.addValue{font-size:1.35rem}
+.pair .uncertain{font-size:1.05rem;line-height:1.7;color:var(--gold)}
+.actions{padding:7px 0}
+.actions button{font-size:1.12rem;line-height:1.2;text-align:left;gap:8px}
+.actions svg{flex:none;width:19px;height:19px}
+summary{display:flex;align-items:center;justify-content:space-between;list-style:none;font-size:1.16rem;padding:14px 2px 14px 0}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"";width:8px;height:8px;border:solid var(--muted);border-width:1.25px 1.25px 0 0;transform:rotate(45deg);margin-right:3px}
+details[open] summary:after{transform:rotate(135deg)}
+details:last-of-type{border-bottom:var(--rule)}
+.latest p{margin:8px 0 16px}
+.latest h2,.weekChart h3{font-size:1.28rem}
+.sectionhead{justify-content:space-between}
+#today,.weekRow p,.status{white-space:pre-line}
+.sheet-link{display:inline-flex;align-items:center;color:var(--gold);text-underline-offset:4px}
+.utilities{text-align:center;margin-top:6px}
+body:has(#retryActions:not([hidden])) .utilities{display:none}
+#notice,#receipt,#offline{font-size:1rem;padding:0 0 14px}
+#notice{color:var(--gold)}
+#sync:has(#retryActions:not([hidden])){border-left:2px solid var(--gold);padding:0 12px;margin-bottom:16px}
+#sync:has(#retryActions:not([hidden])) #notice{padding:0}
+#retryActions{gap:20px;flex-wrap:wrap}
+#spinner{display:none}
+.syncing #spinner{display:block;position:absolute;right:0;top:4px;border:1.5px solid #ffdd9e4d;border-top-color:var(--gold);border-radius:50%;width:13px;height:13px;animation:turn 1s linear infinite}
 @keyframes turn{to{transform:rotate(360deg)}}
-@keyframes breathe{to{opacity:.45}}
-.syncing .stats output:empty:before,.syncing .pair strong.uncertain:empty:before{content:"";display:block;width:65%;height:18px;margin:9px auto;border-radius:12px;background:#f2caad28;animation:breathe 1s ease-in-out infinite alternate}
+.syncing .stats output:empty:before,.syncing .pair strong.uncertain:empty:before{content:"";display:block;width:60%;height:18px;margin-top:7px;border-radius:4px;background:#f2caad20}
 body:has(dialog[open]){overflow:hidden}
-dialog::backdrop{background:#190516b5;backdrop-filter:blur(4px)}
-dialog.sheet{position:fixed;inset:auto 0 0;width:100%;max-width:480px;max-height:90dvh;margin:0 auto;padding:12px 22px max(20px,env(safe-area-inset-bottom));border:1px solid #885168;border-bottom:none;border-radius:28px 28px 0 0;background:linear-gradient(#52263f,#351229);overflow:auto;overscroll-behavior:contain}
-.sheet[open]{animation:slide .2s ease-out}
-@keyframes slide{from{transform:translateY(35%);opacity:.4}}
-.sheet:before{content:"";display:block;border-radius:5px;width:38px;height:4px;background:#dda3ad77;margin:0 auto 17px}
-.sheet .fieldrow{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-.sheet .field input{font:32px Georgia,serif;padding:12px}.sheet .field{min-height:65px}
-.sheet .primary,.sheet .cancel,#syncBtn{width:100%;min-height:50px;font-size:17px}
-.sheet .cancel,#done{background:none;color:#ffdfaa}#done{padding:8px}
-.sheet p{overflow-wrap:anywhere}.sheet textarea{width:100%;font-size:17px}
-#vial{margin:6px auto 14px;text-align:center;color:#ffdfaa;font-size:15px}.utilities{display:flex;justify-content:center;margin:5px auto}
-.latest{background:none;border-radius:0;border-top:1px solid #bb849744;box-shadow:none;padding:0;margin:0}
-.latest summary{min-height:48px;padding:13px;color:#f1d2bc}
-#range{display:flex;gap:5px;background:#502039;padding:4px;border-radius:28px;margin-bottom:15px}
-#range button{flex:1;color:#f4d8ce;background:none;border-radius:25px;min-height:44px}
-#range button[aria-pressed=true]{background:#ffd2bb;color:#411530}
-.plot{overflow:auto;overscroll-behavior-x:contain}.plot svg{display:block;width:auto;min-width:100%;height:auto}
-.plot svg[width="656"]{width:656px}.plot svg>*:not([role=button]){pointer-events:none}
+dialog{max-width:min(90vw,400px);border:1px solid #694558;padding:22px;border-radius:20px;color:var(--ink);background:#301d2b;font-size:1.1rem;overflow-wrap:anywhere}
+dialog::backdrop{background:#120911bf;backdrop-filter:blur(4px)}
+dialog.sheet{position:fixed;inset:auto 0 0;width:100%;max-width:480px;max-height:90dvh;margin:0 auto;padding:22px 23px max(16px,env(safe-area-inset-bottom));border-bottom:none;border-radius:24px 24px 0 0;overflow:auto;overscroll-behavior:contain}
+dialog p,.entry{margin-top:14px}
+dialog button,.latest button{min-height:46px}
+#done,.cancel{color:var(--gold);min-width:44px}
+#vial{margin-bottom:16px;padding:16px 0;border-block:var(--rule);color:var(--gold)}
+#clearSaved,#syncBtn{margin-top:10px}
+.fieldrow,.buttonrow,.sheet{line-height:1.3}
+.fieldrow{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:8px}
+.field,.remarks textarea{border:1px solid #916279;background:var(--paper);border-radius:10px;padding:12px}
+.field:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+.field input:focus-visible{outline:none}
+.field input{font-size:2rem;border:none;background:none;min-width:0;flex:1}
+.field span{color:var(--muted)}
+.remarks textarea{width:100%;font-size:1.15rem;resize:vertical;display:block;margin-bottom:12px}
+#topics,.buttonrow{flex-wrap:wrap;margin:10px 0}
+#topics button{font-size:1rem}
+.primary,.secondary{border-radius:10px;padding:10px 14px;font-size:1.1rem}
+.primary{background:var(--rose);color:var(--paper)}
+.secondary{border:1px solid #ad8386;color:var(--ink)}
+.buttonrow{justify-content:flex-end}
+.sheet .primary,.sheet .cancel,#syncBtn{width:100%}
+.error{color:#ffb6ac}.ok{color:#c7deb7}
+#range{display:flex;border-bottom:var(--rule);margin-bottom:16px}
+#range button{flex:1;border-bottom:2px solid transparent;color:var(--muted)}
+#range button[aria-pressed=true]{border-color:var(--rose);color:var(--ink)}
+.weekChart svg{fill:var(--ink);font-size:12px}
+.weekRow{padding-top:12px}
+.weekRow strong,.legend,.selectedDay{color:var(--gold);font-weight:400}
+.legend,.selectedDay{font-size:1rem;white-space:pre-wrap}
+.plot{overflow:auto;overscroll-behavior-x:contain}
+.plot svg{display:block;min-width:100%;height:auto}
+.plot svg>*:not([role=button]){pointer-events:none}
 .plot [aria-pressed=true]{fill:#ffddaa1a}.plot [role=button]{cursor:pointer}
-.selectedDay{display:block;background:#52243e;border-radius:14px;padding:12px;text-align:center;font-size:14px;color:#ffe3b5;margin-bottom:12px}
+.selectedDay{display:block;padding:12px 0}
+@media(max-width:355px){.stats .clock{display:block}.age{display:block}.age:not(:empty):before{content:none}.actions button{font-size:1rem;gap:5px}.stats strong{font-size:1.65rem}.actions svg{width:16px}}
+@media(max-height:760px){header img{width:106px}.cycle{padding:11px 0}.dayline{margin-bottom:14px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-
 `;
 const js = `"use strict";
 const $=id=>document.getElementById(id);
@@ -194,16 +204,16 @@ function bind(btn,f,title){
 }
 for(const [i,k] of ["am","pm"].entries()){
  const box=document.querySelector("."+k);
- box.querySelector("h3").textContent=i?"Evening":"Morning";
-
- box.querySelector(".rule").remove();
- const pair=document.createElement("div");pair.className="pair";
+ const pair=element("div",undefined,"pair");
  box.querySelector(".cycleheader").after(pair);
- const tick=document.createElement("b");tick.id=k+"tick";box.querySelector(".cycleheader").append(tick);
  box.querySelectorAll("form").forEach((f,j)=>{
-   const btn=document.createElement("button"),out=document.createElement("span");
-   btn.textContent=j?"+ Insulin":"+ Pre-shot";btn.id=k+j;out.id=k+j+"value";out.hidden=true;
-   pair.append(btn,out);bind(btn,f,(i?"Evening":"Morning")+(j?" insulin":" pre-shot"));
+   const label=j?"Insulin":"Pre-shot";
+   const title=(i?"Evening":"Morning")+" "+label.toLowerCase();
+   const btn=element("button"),out=element("span");
+   btn.append(element("small",label),element("span","+ Add","addValue"));
+   btn.setAttribute("aria-label","Add "+title);
+   btn.id=k+j;out.id=k+j+"value";out.hidden=true;
+   pair.append(btn,out);bind(btn,f,title);
  })
 }
 for(const [cls,id] of [["mid","openmid"],["remarks","opennote"]]){
@@ -223,7 +233,6 @@ function showCycles(r,state="loading"){
  const verified=state==="fresh";
  const skipped=/^skip$/i.test(c?.dose)||c?.dose==="0";
  const shot=Number(c?.dose)>0&&/^(?:0?[1-9]|1[0-2]):[0-5][0-9](?::[0-5][0-9])? [AP]M$/i.test(c.time)&&c.time.toLowerCase().endsWith(k);
- $(k+"tick").textContent=verified&&Number(c?.glucose)>0&&(shot||(skipped&&!c.time))?"✓":"";
  for(const j of [0,1]){
  const btn=$(k+j),out=$(k+j+"value");
  const v=j?c?.dose:c?.glucose;
@@ -289,10 +298,12 @@ function summary(id,msg){
  const bg=id==="lastGlucose",o=$(bg?"bgStat":"doseStat"),data=compact(id,msg);
  o.textContent="";
  if(!data){o.textContent=msg==="…"?"":msg;return}
- o.append(element("strong",data.number),bg?" mg/dL":" units",element("small",data.detail));
- if(data.clock){
-  const age=element("small",ageText(data.clock,Date.now()),"age");
-  age.dataset.clock=data.clock;age.dataset.day=clockDay();o.append(age);
+ const detail=element("small",bg&&data.clock?data.clock:data.detail);
+ o.append(element("strong",data.number),element("em",bg?" mg/dL":" units"),detail);
+ if(!bg&&data.clock){
+  detail.className="clock";
+  const age=element("span",ageText(data.clock,Date.now()),"age");
+  age.dataset.clock=data.clock;age.dataset.day=clockDay();detail.append(age);
  }
 }
 let weekRevision=0,period=7;
@@ -567,7 +578,7 @@ document.querySelectorAll(".entry").forEach(form=>form.addEventListener("submit"
 $("refresh").addEventListener("click",refresh);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&config&&!busy)refresh()});restore();setInterval(()=>{if(currentDay!==clockDay()&&!busy){currentDay=clockDay();invalidate();$("doseStat").textContent="…";$("bgStat").textContent="…";$("receipt").textContent="";showCycles(null);refresh()}else elapsed();$("date").textContent=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"long",month:"long",day:"numeric"}).format(new Date())},30000);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 `;
-const manifest=JSON.stringify({id:"/",name:"Croissant",short_name:"Croissant",start_url:"/",scope:"/",display:"standalone",background_color:"#280921",theme_color:"#280921",icons:[{src:"/portrait-192.png",sizes:"192x192",type:"image/png"},{src:"/portrait-512.png",sizes:"512x512",type:"image/png"}]});
+const manifest=JSON.stringify({id:"/",name:"Croissant",short_name:"Croissant",start_url:"/",scope:"/",display:"standalone",background_color:"#1d101b",theme_color:"#1d101b",icons:[{src:"/portrait-192.png",sizes:"192x192",type:"image/png"},{src:"/portrait-512.png",sizes:"512x512",type:"image/png"}]});
 const sw=`self.addEventListener("install",()=>self.skipWaiting());self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));self.addEventListener("fetch",e=>{if(e.request.mode==="navigate"){e.respondWith(fetch(e.request).catch(()=>new Response("<!doctype html><meta name=viewport content='width=device-width, initial-scale=1'><title>Offline</title><h1>You're offline</h1><p>No entries can be saved offline. Reopen Croissant when connected.</p>",{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}})))}})`;
 const security={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"};
 const respond=(body,type,status=200)=>new Response(body,{status,headers:{...security,"Content-Type":type}});
