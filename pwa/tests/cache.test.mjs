@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import worker from '../worker/index.js';
+const js=await (await worker.fetch(new Request('https://example.org/app.js'))).text();
+const code=js.slice(js.indexOf('const snapshotKey'),js.indexOf('$("settingsBtn").add'));
+test('cache requires same connection, date and age under 15 minutes',()=>{
+ const c=vm.createContext({});vm.runInContext(code,c);
+ const x={at:100,day:'day',scope:'abc'};
+ assert.ok(c.recent(x,110,'day','abc'));
+ for(const args of [[99,'day','abc'],[900100,'day','abc'],[110,'other','abc'],[110,'day','xyz'],[110,'day','']])assert.ok(!c.recent(x,...args));
+});
+test('reload shows saved values until reads settle, then reports unsupported today',async()=>{
+ let stored,fail=false;
+ const el={},cycle={readings:[],dose:'2',time:'7:30 AM',glucose:'123'};
+ const c=vm.createContext({clockDay:()=>'day',$:id=>el[id]??={},summary(){},showCycles(){},
+ sessionStorage:{getItem:()=>stored,setItem:(_,s)=>stored=s,removeItem:()=>stored=null},
+ request:async a=>a==='today'?(fail?{success:false,message:'Unknown action.'}:{success:true,date:'day',cycles:{am:cycle,pm:cycle}}):{success:true,message:a,token:'secret'}});
+ vm.runInContext(code+';scope="id"',c);
+ const first=c.refreshInside();assert.match(el.notice.textContent,/Checking/);await first;
+ assert.ok(!stored.includes('secret'));fail=true;
+ const next=c.refreshInside();assert.match(el.notice.textContent,/Saved view/);assert.equal(el.lastGlucose.textContent,'last_glucose');
+ await next;assert.match(el.notice.textContent,/Update Apps Script/);assert.ok(!JSON.parse(stored).today);
+});
