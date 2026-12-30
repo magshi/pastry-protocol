@@ -1,10 +1,21 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../worker/index.js';
+import app from '../worker/index.js';
 import vm from 'node:vm';
 const origin='https://croissant.example';
 const endpoint='https://script.google.com/macros/s/test-deployment/exec';
 function req(body,headers={}){return new Request(origin+'/api/log',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin,'oai-authenticated-user-id':'mock-owner',...headers},body:JSON.stringify(body)})}
+const objects=new Map();
+const env={CONNECTION_KEY:'ab'.repeat(32),BUCKET:{
+ put:async(k,v)=>objects.set(k,v),delete:async k=>objects.delete(k),
+ get:async k=>objects.has(k)?{arrayBuffer:async()=>objects.get(k).buffer}:null
+}};
+const worker={fetch:r=>app.fetch(r,env)};
+const originalFetch=globalThis.fetch;
+globalThis.fetch=async()=>Response.json({success:true,message:'ok'});
+const connect=await worker.fetch(req({action:'connect',endpoint,token:'mock'}));
+globalThis.fetch=originalFetch;
+assert.equal(connect.status,200);
 test('app routes, manifest, script syntax and icons',async()=>{
  const html=await worker.fetch(new Request(origin));assert.equal(html.status,200);
  const source=await html.text();for(const action of ['am_preshot','am_insulin','pm_preshot','pm_insulin','mid_cycle','remarks'])assert.ok(source.includes(action));
@@ -13,20 +24,20 @@ test('app routes, manifest, script syntax and icons',async()=>{
  for(const icon of m.icons){const r=await worker.fetch(new Request(origin+icon.src));assert.equal(r.headers.get('Content-Type'),'image/png');const b=new Uint8Array(await r.arrayBuffer());assert.equal(b[0],137)}
 });
 test('API rejects unauthenticated requests, bad origins, arbitrary destinations and invalid actions',async()=>{
- const body={endpoint,token:'mock',action:'am_insulin',value:2.25};
+ const body={action:'am_insulin',value:2.25};
  for(const request of [req(body,{'oai-authenticated-user-id':''}),req(body,{Origin:'https://evil.example'}),req({...body,endpoint:'https://example.com'}),req({...body,action:'invalid'}),req({...body,value:-2})])assert.ok((await worker.fetch(request)).status>=400);
 });
 test('proxy posts the exact logger contract; redirect is a GET without token; preserves duplicate refusal',async()=>{
  const original=globalThis.fetch;const calls=[];
  globalThis.fetch=async (url,opts)=>{calls.push([url,opts]);return calls.length===1?new Response(null,{status:302,headers:{Location:'https://script.googleusercontent.com/macros/echo?key=mock'}}):Response.json({success:false,message:'Already recorded',already_recorded:true})};
  try{
- const response=await worker.fetch(req({endpoint,token:'mock',action:'pm_insulin',value:2.25}));assert.equal(response.status,200);
+ const response=await worker.fetch(req({action:'pm_insulin',value:2.25}));assert.equal(response.status,200);
  assert.deepEqual(JSON.parse(calls[0][1].body),{token:'mock',action:'pm_insulin',value:2.25});assert.equal(calls[1][1].method,'GET');assert.equal(calls[1][1].body,undefined);
  assert.deepEqual(await response.json(),{success:false,message:'Already recorded',already_recorded:true});
  }finally{globalThis.fetch=original}
 });
 const preview={success:true,message:'Save to AM plus 6?',measured_at:'2026-12-29T21:00:00.000Z',confirmation:'a'.repeat(43)+'='};
-const base={endpoint,token:'mock'};
+const base={};
 test('mid-cycle preview and commit forward only expected fields and preserve confirmation',async()=>{
  const original=globalThis.fetch,calls=[];
  globalThis.fetch=async (_url,opts)=>{calls.push(JSON.parse(opts.body));return Response.json(calls.length===1?preview:{success:true,message:'Saved.'})};
@@ -74,4 +85,16 @@ test('today forwards only cycle data',async()=>{
  const response=await worker.fetch(req({...base,action:'today'}));
  const data=await response.json();assert.equal(data.cycles.am.glucose,'101');assert.equal(data.cycles.pm.secret,undefined);
  }finally{globalThis.fetch=old}
+});
+
+test('encrypted connection survives reload, is isolated, and can be deleted',async()=>{
+ const bytes=[...objects.values()][0];
+ assert.ok(!new TextDecoder().decode(bytes).includes('mock'));
+ const status=async user=>(await app.fetch(req({action:'connection_status'},{'oai-authenticated-user-id':user}),env)).json();
+ assert.deepEqual(await status('mock-owner'),{success:true,message:'Connected'});
+ assert.equal((await status('other')).success,false);
+ assert.equal((await worker.fetch(req({action:'last_glucose',endpoint}))).status,400);
+ bytes[16]^=1;
+ assert.equal((await worker.fetch(req({action:'connection_status'}))).status,503);
+ await worker.fetch(req({action:'disconnect'}));assert.equal(objects.size,0);
 });
