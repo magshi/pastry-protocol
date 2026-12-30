@@ -185,3 +185,14 @@ test('private manifest uses same-origin credentials and remains available',async
  assert.equal(manifest.status,200);
  assert.ok((await manifest.json()).name);
 });
+
+test('dashboard reserves the full portrait including the bottom of the oval',async()=>{
+ const html=await (await app.fetch(new Request(origin+'/'),env)).text();
+ assert.match(html,/src="\/hero.jpg" width="710" height="640"/);
+ assert.doesNotMatch(html,/user-scalable=no|maximum-scale=1/);
+ const jpeg=Buffer.from(await (await app.fetch(new Request(origin+'/hero.jpg'),env)).arrayBuffer());
+ const frame=jpeg.indexOf(Buffer.from([0xff,0xc0]));
+ assert.ok(frame>=0,'expected baseline JPEG');
+ assert.equal(jpeg.readUInt16BE(frame+5),640);
+ assert.equal(jpeg.readUInt16BE(frame+7),710);
+});
