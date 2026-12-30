@@ -630,14 +630,25 @@ async function vault(env,user){
   };
 }
 async function connection(env,user){
-  // Only an explicitly designated identity may use runtime credentials.
-  if(env.PWA_OWNER_ID||env.PWA_EXEC_URL||env.PWA_TOKEN){
+  // Never combine a partially configured destination with a saved connection.
+  const tokenSet=env.PWA_TOKEN!==undefined;
+  if(tokenSet&&(typeof env.PWA_TOKEN!=="string"||!env.PWA_TOKEN.trim()||
+     env.PWA_TOKEN.trim()!==env.PWA_TOKEN||env.PWA_TOKEN.length>512))throw Error();
+  if(env.PWA_OWNER_ID!==undefined||env.PWA_EXEC_URL!==undefined){
     if(!env.PWA_OWNER_ID||!endpoint(env.PWA_EXEC_URL)||!env.PWA_TOKEN)throw Error();
     if(user!==env.PWA_OWNER_ID)return null;
     const hash=await crypto.subtle.digest("SHA-256",encode(env.PWA_EXEC_URL));
     return {endpoint:env.PWA_EXEC_URL,token:env.PWA_TOKEN,scope:"site-"+Array.from(new Uint8Array(hash)).join("-")};
   }
-  return (await vault(env,user)).read();
+  const saved=await (await vault(env,user)).read();
+  if(!saved||!tokenSet)return saved;
+  // A site-wide secret must never be forwarded to a second user's deployment.
+  // Token-only setup is for a single existing connection on an owner-only site.
+  const records=await env.BUCKET.list({prefix:"connection/v1/",limit:2});
+  if(records.truncated!==false||records.objects.length!==1||
+     records.objects[0].key!=="connection/v1/"+encodeURIComponent(user)||
+     !endpoint(saved.endpoint))throw Error();
+  return {endpoint:saved.endpoint,token:env.PWA_TOKEN,scope:"app-"+saved.scope};
 }
 function projectCycles(source){
  const cycles={};

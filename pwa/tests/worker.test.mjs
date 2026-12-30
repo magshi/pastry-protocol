@@ -196,3 +196,40 @@ test('dashboard reserves the full portrait including the bottom of the oval',asy
  assert.equal(jpeg.readUInt16BE(frame+5),640);
  assert.equal(jpeg.readUInt16BE(frame+7),710);
 });
+
+test('token-only secret uses the sole encrypted destination and never falls back on rejection',async()=>{
+ const original=globalThis.fetch;
+ const bytes=new Uint8Array([...iv,...new Uint8Array(cipher)]);
+ let listing={objects:[{key:name}],truncated:false};
+ const local={PWA_TOKEN:'mock-app',CONNECTION_KEY:env.CONNECTION_KEY,BUCKET:{
+  get:async k=>k===name?{arrayBuffer:async()=>bytes.buffer}:null,
+  list:async opts=>{assert.deepEqual(opts,{prefix:'connection/v1/',limit:2});return listing}
+ }};
+ const status=async (cfg=local,headers={})=>app.fetch(req({action:'connection_status',cache:true},headers),cfg);
+ const calls=[];
+ globalThis.fetch=async(url,opts)=>{
+  calls.push([url,JSON.parse(opts.body)]);
+  return Response.json({success:false,message:'Unauthorized request.'});
+ };
+ try{
+  const state=await (await status()).json();
+  assert.equal(state.success,true);
+  assert.notEqual(state.scope,scope);
+  assert.ok(!JSON.stringify(state).includes('mock-app'));
+  assert.equal((await (await status(local,{'oai-authenticated-user-id':'other'})).json()).success,false);
+  for(const part of [{PWA_OWNER_ID:'mock-owner'},{PWA_EXEC_URL:endpoint},{PWA_TOKEN:''},{PWA_TOKEN:' '},{PWA_EXEC_URL:''}]){
+   assert.equal((await status({...local,...part})).status,503);
+  }
+  assert.equal((await app.fetch(req({action:'am_insulin',scope,value:1,expected_date}),local)).status,409);
+  const read=()=>app.fetch(req({action:'care_week',scope:state.scope}),local);
+  assert.equal((await (await read()).json()).success,false);
+  assert.deepEqual(calls,[[endpoint,{action:'care_week',token:'mock-app'}]]);
+  listing.truncated=true;
+  assert.equal((await read()).status,503);
+  listing.truncated=false;listing.objects.push({key:'connection/v1/other'});
+  assert.equal((await read()).status,503);
+  assert.equal(calls.length,1);
+  const {PWA_TOKEN,...legacy}=local;
+  assert.equal((await (await status(legacy)).json()).scope,scope);
+ }finally{globalThis.fetch=original}
+});
