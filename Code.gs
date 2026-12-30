@@ -14,28 +14,61 @@ const HEADER = 6;
 const FIRST = 7;
 const CYCLES = { am: { bg: 2, dose: 3, time: 4 }, pm: { bg: 16, dose: 17, time: 18 } };
 
-// Run once from the editor, then copy the token from Execution log.
-function setup() {
-  const props = PropertiesService.getScriptProperties();
-  let token = props.getProperty('API_TOKEN');
-  if (!token) {
-    token = Utilities.getUuid() + Utilities.getUuid();
-    props.setProperty('API_TOKEN', token);
+const ACTIONS = ['am_preshot','pm_preshot','am_insulin','pm_insulin','am_skip','pm_skip','mid_cycle','remarks','last_glucose','last_insulin','today'];
+function clientFor(token, props) {
+  if (typeof token !== 'string' || !token.trim()) return '';
+  for (const [name,key] of [['pwa','PWA_TOKEN'],['siri','SIRI_TOKEN'],['legacy','API_TOKEN']]) {
+    if (token === props.getProperty(key)) return name;
   }
-  console.log(token);
+  return '';
 }
-
+// Called under the script lock. Fixed one-minute window per credential slot.
+function admit(props, client, now) {
+  const key = 'LIMIT_' + client, minute = Math.floor(now / 60000);
+  const [windowId, count] = (props.getProperty(key)||'').split(':').map(Number);
+  const used = windowId === minute ? count : 0;
+  if (used >= 60) return false;
+  props.setProperty(key, minute + ':' + (used+1));
+  return true;
+}
+function todayStatus(row) {
+  const cycles = {};
+  for (const [key,c] of Object.entries(CYCLES)) {
+    const v = row.values;
+    cycles[key] = {glucose:v[c.bg-1],dose:v[c.dose-1],time:v[c.time-1],
+      readings:v.slice(c.time,c.time+11)};
+  }
+  return reply(true,'Current sheet entries.',{date:row.date,cycles});
+}
 function doPost(e) {
+  let client='', action='', result;
+  try {
+    result = handleRequest(e, (who,what)=>{client=who;action=what;});
+    return result;
+  } finally {
+    if (client) {
+      let success=false;
+      try { success=JSON.parse(result.getContent()).success===true; } catch (_) {}
+      console.log(JSON.stringify({client,action,success}));
+    }
+  }
+}
+function handleRequest(e, audit) {
   let lock;
   try {
     let p;
     try { p = JSON.parse(e.postData.contents); }
     catch (_) { return reply(false, 'Invalid request.'); }
     if (!p || typeof p !== 'object' || Array.isArray(p)) return reply(false, 'Invalid request.');
-    const secret = PropertiesService.getScriptProperties().getProperty('API_TOKEN');
-    if (!secret || p.token !== secret) return reply(false, 'Unauthorized request.');
+    const props=PropertiesService.getScriptProperties();
+    const client=clientFor(p.token,props), secret=p.token;
+    if (!client) return reply(false,'Unauthorized request.');
+    if (!ACTIONS.includes(p.action)) return reply(false,'Unknown action.');
+    audit(client,p.action);
+    if (client==='pwa' && p.action.endsWith('_skip')) return reply(false,'Action not allowed.');
     lock = LockService.getScriptLock();
     lock.waitLock(10000);
+    if (!admit(props,client,Date.now())) return reply(false,"Too many requests. Wait one minute.");
     const ss = SpreadsheetApp.openById(spreadsheetId());
     const now = new Date();
     const today = day(now);
@@ -43,6 +76,8 @@ function doPost(e) {
     if (action === 'last_insulin') return lastInsulin(ss, now);
     if (action === 'last_glucose') return lastGlucose(ss, now);
     if (action === 'mid_cycle') return midCycle(ss, now, p, secret);
+    if (action === 'today') return todayStatus(findRow(ss,today));
+    if (action === 'remarks') return appendRemark(findRow(ss,today),p.value,now,p.request_id);
     if (!['am_preshot','pm_preshot','am_insulin','pm_insulin','am_skip','pm_skip'].includes(action)) fail('Unknown action.');
     const row = findRow(ss, today);
     const cycle = action.startsWith('am_') ? 'am' : 'pm';
@@ -79,7 +114,7 @@ function doPost(e) {
     }
     fail('Unknown action.');
   } catch (err) {
-    if (!err.userSafe) console.error(err);
+
     return reply(false, err.userSafe ? err.message : 'Unable to complete the request. Check the spreadsheet before retrying.');
   } finally {
     if (lock && lock.hasLock()) lock.releaseLock();
@@ -342,3 +377,33 @@ function midCycle(ss, now, p, secret) {
   const note=`Siri reading: ${Utilities.formatDate(measured,timezone(),'yyyy-MM-dd h:mm a')} local time; ${elapsed} after recorded injection (${t.shot.clock}, ${t.row.date}). Rounded to +${t.hour}.`;
   return writeGlucose(t.row,t.col,value,label,measured,'mid_cycle',note);
 }
+
+// Remarks are ordinary cell text, not Google Sheets cell notes.
+function remarkText(value) {
+  if (typeof value !== 'string') fail('Please dictate a text remark.');
+  const text = value.trim();
+  if (!text || text.length > 2000) fail('Remark must contain 1 to 2000 characters.');
+  return text;
+}
+function appendRemark(row, value, now, requestId) {
+  const text = remarkText(value);
+  if (requestId !== undefined && (typeof requestId !== 'string' || !/^[a-zA-Z0-9_-]{16,80}$/.test(requestId))) fail('Invalid request ID.');
+  const props=PropertiesService.getScriptProperties();
+  const recent=JSON.parse(props.getProperty('REMARK_IDS')||'[]');
+  if (requestId && recent.includes(requestId)) return reply(false,'This request was already processed. Check the sheet.',{already_recorded:true});
+  const cell = row.sheet.getRange(row.number, 31);
+  if (cell.getFormula()) fail('The remarks cell contains a formula. Add your remark manually.');
+  const existing = String(cell.getValue());
+  const line = Utilities.formatDate(now, timezone(), 'h:mm a') + ': ' + text;
+  // The time prefix prevents dictated text from becoming a formula. Protect
+  // existing literal text starting with '=' when rewriting the combined cell.
+  const combined = existing ? existing + '\n' + line : line;
+  if (combined.length > 50000) fail('The remarks cell is full. Add your remark manually.');
+  // Reserve before writing. A timeout must never trigger a blind second append.
+  if (requestId) props.setProperty('REMARK_IDS',JSON.stringify([...recent.slice(-49),requestId]));
+  cell.setValue(combined.startsWith('=') ? "'" + combined : combined);
+  SpreadsheetApp.flush();
+  if (String(cell.getValue()) !== combined) fail('Could not verify the saved remark. Check the spreadsheet before retrying.');
+  return reply(true, 'Remark saved for today.');
+}
+
