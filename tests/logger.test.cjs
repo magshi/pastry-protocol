@@ -98,7 +98,7 @@ test('a request crossing sheet midnight releases the lock without accessing a ro
  const run=context({PWA_TOKEN:'test',SPREADSHEET_ID:'mock'});
  const result=run(`
  let released=false;
- LockService={getScriptLock:()=>({waitLock(){},hasLock:()=>true,releaseLock(){released=true}})};
+ LockService={getScriptLock:()=>({tryLock(){return true},hasLock:()=>true,releaseLock(){released=true}})};
  admit=()=>true;
  SpreadsheetApp={openById:()=>({})};
  day=()=> '2027-01-01';
