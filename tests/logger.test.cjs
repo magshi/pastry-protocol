@@ -90,3 +90,19 @@ test('care week crosses January 1 and only includes remarks from today',()=>{
  assert.equal(result.remarks,'current note');
  assert.ok(!JSON.stringify(result).includes('older note'));
 });
+test('a request crossing sheet midnight releases the lock without accessing a row',()=>{
+ const run=context({PWA_TOKEN:'test',SPREADSHEET_ID:'mock'});
+ const result=run(`
+ let released=false;
+ LockService={getScriptLock:()=>({waitLock(){},hasLock:()=>true,releaseLock(){released=true}})};
+ admit=()=>true;
+ SpreadsheetApp={openById:()=>({})};
+ day=()=> '2027-01-01';
+ const outcome=handleRequest({postData:{contents:JSON.stringify({
+  token:'test',action:'am_insulin',value:1,expected_date:'2026-12-31'
+ })}},()=>{});
+ ({outcome,released})`);
+ assert.equal(result.outcome.success,false);
+ assert.match(result.outcome.message,/date changed/);
+ assert.equal(result.released,true);
+});

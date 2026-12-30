@@ -94,6 +94,9 @@ function handleRequest(e, audit) {
     const now = new Date();
     const today = day(now);
     const action = p.action;
+    // Compare after obtaining the lock. Siri and older Workers omit this field.
+    if (p.expected_date !== undefined && p.expected_date !== today)
+      return reply(false,'The sheet date changed. Nothing saved. Review the date before logging.');
     if (action === 'care_week' && client === 'pwa') return careWeek(ss, now);
     if (action === 'last_insulin') return lastInsulin(ss, now);
     if (action === 'last_glucose') return lastGlucose(ss, now);
