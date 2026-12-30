@@ -7,8 +7,11 @@ function spreadsheetId() {
   if (!id || !/^[\w-]+$/.test(id)) fail('Configure SPREADSHEET_ID in script properties.');
   return id;
 }
+// Apps Script globals are scoped to one execution. Never cache care data here.
+let configuredZone;
 function timezone() {
-  return PropertiesService.getScriptProperties().getProperty('TIMEZONE') || 'America/Los_Angeles';
+  if (!configuredZone) configuredZone = PropertiesService.getScriptProperties().getProperty('TIMEZONE') || 'America/Los_Angeles';
+  return configuredZone;
 }
 const HEADER = 6;
 const FIRST = 7;
@@ -215,17 +218,17 @@ function yearSheet(ss, year, required = true) {
   if (expected.some((v,i)=>h[i] !== v)) fail(`The ${year} tab layout does not match the expected glucose log.`);
   return sheet;
 }
-function cellDay(raw, display, ss) {
-  if (raw instanceof Date) return Utilities.formatDate(raw, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+function cellDay(raw, display, sheetZone) {
+  if (raw instanceof Date) return Utilities.formatDate(raw, sheetZone, 'yyyy-MM-dd');
   const s = String(display).trim();
   if (!s) return '';
   for (const format of ['MMM d, yyyy', 'yyyy-MM-dd', 'M/d/yyyy']) {
     try {
-      const parsed = Utilities.parseDate(s, timezone(), format);
       // Reject mismatched formats rather than relying on lenient parsing.
       if (format === 'MMM d, yyyy' && !/^[A-Za-z]{3} \d{1,2}, \d{4}$/.test(s)) continue;
       if (format === 'yyyy-MM-dd' && !/^\d{4}-\d{2}-\d{2}$/.test(s)) continue;
       if (format === 'M/d/yyyy' && !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s)) continue;
+      const parsed = Utilities.parseDate(s, timezone(), format);
       const normalized = format === 'M/d/yyyy' ? s.replace(/\b0(\d)(?=\/)/g, '$1') :
         format === 'MMM d, yyyy' ? s.replace(/ 0(\d),/, ' $1,') : s;
       if (Utilities.formatDate(parsed, timezone(), format) !== normalized) continue;
@@ -236,12 +239,17 @@ function cellDay(raw, display, ss) {
 }
 function rowsForYear(ss, year, required = true, includeNotes = false) {
   const sheet = yearSheet(ss, year, required);
-  if (!sheet || sheet.getLastRow() < FIRST) return [];
-  const range = sheet.getRange(FIRST, 1, sheet.getLastRow() - FIRST + 1, 31);
-  const raw = range.getValues(), shown = range.getDisplayValues();
+  if (!sheet) return [];
+  const count = sheet.getLastRow() - FIRST + 1;
+  if (count <= 0) return [];
+  const range = sheet.getRange(FIRST, 1, count, 31);
+  // Only dates need native values. All other columns use the displayed text.
+  const raw = sheet.getRange(FIRST, 1, count, 1).getValues();
+  const sheetZone = raw.some(r=>r[0] instanceof Date) ? ss.getSpreadsheetTimeZone() : null;
+  const shown = range.getDisplayValues();
   const notes = includeNotes ? range.getNotes() : null;
   const seen = new Set();
-  return raw.map((r,i)=>({sheet, number:FIRST+i, date:cellDay(r[0],shown[i][0],ss), values:shown[i], notes:notes ? notes[i] : null}))
+  return raw.map((r,i)=>({sheet, number:FIRST+i, date:cellDay(r[0],shown[i][0],sheetZone), values:shown[i], notes:notes ? notes[i] : null}))
     .filter(r=>r.date && r.date.startsWith(String(year)+'-')).map(r=>{
       if (seen.has(r.date)) fail(`Duplicate date ${r.date} in the ${year} tab.`);
       seen.add(r.date); return r;
@@ -317,7 +325,7 @@ function shotTime(date, text) {
     return Utilities.formatDate(d,timezone(),'yyyy-MM-dd h:mm a') === `${date} ${canonical}` ? d : null;
   } catch (_) { return null; }
 }
-function events(rows, now) {
+function events(rows, now, latestOnly = false) {
   const result = [];
   for (const row of rows) {
     for (const cycle of ['pm','am']) {
@@ -329,6 +337,8 @@ function events(rows, now) {
       const time = shotTime(row.date, clock);
       const valid = !skip && Number.isFinite(Number(dose)) && Number(dose)>0 && time && time<=now && clock.toUpperCase().endsWith(cycle.toUpperCase());
       result.push({row,cycle,dose,clock,skip,time,valid});
+      // A skip needs the nearest prior non-skip or inconsistent record.
+      if (latestOnly && (!skip || clock)) return result;
     }
   }
   return result;
@@ -363,7 +373,7 @@ function overview(ss, now) {
   });
 }
 function insulinSummary(rows, now) {
-  const list = events(rows,now);
+  const list = events(rows,now,true);
   const latest = list[0];
   if (!latest) return resultData(false,'No insulin entries found in this year or last year.');
   const label = `${cycleName(latest.cycle).toLowerCase()} cycle ${dateLabel(latest.row.date,now)}`;
@@ -375,9 +385,14 @@ function insulinSummary(rows, now) {
 }
 function glucoseSummary(rows, now) {
   const items=[];
+  // history() is newest first. A PM cycle or verified note may extend into
+  // the next day. Keep two earlier dates for overnight and DST overlap.
+  let cutoff='';
   for (const row of rows) {
+    if (cutoff && row.date < cutoff) break;
     for (const cycle of ['am','pm']) {
       const c=CYCLES[cycle], label=cycle.toUpperCase();
+      if (!row.values[c.bg-1].trim() && !row.values.slice(c.time,c.time+11).some(v=>v.trim())) continue;
       const shot=shotTime(row.date,row.values[c.time-1]);
       const validShot=shot && row.values[c.time-1].toUpperCase().trim().endsWith(label) && shot<=now ? shot : null;
       const base=validShot || shotTime(row.date,cycle==='am'?'7:00 AM':'7:00 PM');
@@ -392,6 +407,7 @@ function glucoseSummary(rows, now) {
         const legacy=hour ? legacyMidTime(row,col,now) : null;
         const estimate=legacy ? legacy.getTime() : base.getTime()+hour*3600000;
         const order=at ? at.getTime() : Math.min(estimate,now.getTime());
+        if (!cutoff) cutoff=previousDay(previousDay(row.date));
         items.push({value,order,estimate,at,canEstimate:!!(legacy || validShot),label:hour?`${label} plus ${hour}`:`${cycleName(cycle)} pre-shot`,date:row.date,hour});
       }
     }

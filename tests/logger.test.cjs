@@ -127,3 +127,41 @@ test('overview shows a pre-shot time only from a matching note',()=>{
  [first,overview({},now).preshotTimes]`);
  assert.deepEqual(Array.from(times),[{am:'7:24 AM'},{}]);
 });
+test('read raw dates only and resolve the sheet timezone once per tab',()=>{
+ const run=context();
+ const result=run(`
+ let lookups=0,rawWidth=0;
+ const dates=['2026-01-02','2026-01-01'];
+ const sheet={getLastRow:()=>8,getRange:(r,c,n,w)=>({
+   getValues(){rawWidth=w;return dates.map(d=>[new Date(d)])},
+   getDisplayValues:()=>dates.map(d=>[d,'123'])
+ })};
+ yearSheet=()=>sheet;
+ Utilities={formatDate:(d,z)=>z==='UTC'?d.toISOString().slice(0,10):''};
+ const rows=rowsForYear({getSpreadsheetTimeZone(){lookups++;return 'UTC'}},2026);
+ ({lookups,rawWidth,rows})`);
+ assert.equal(result.lookups,1);
+ assert.equal(result.rawWidth,1);
+ assert.equal(result.rows[1].values[1],'123');
+});
+test('sparse glucose history retains overnight readings and avoids parsing old cycles',()=>{
+ const run=context();
+ const result=run(`
+ const make=(date,col)=>{const values=Array(31).fill('');if(col)values[col-1]=col+'';return {date,values}};
+ let parsed=[];
+ shotTime=(date,text)=>{if(!text)return null;parsed.push(date);return new Date(date+(text.includes('PM')?'T21:00Z':'T07:00Z'))};
+ glucoseMessage=x=>x.label;
+ const out=glucoseSummary([make('2027-02-01'),make('2027-01-01',2),make('2026-12-31',29),make('2026-01-01',2)],new Date('2027-02-01'));
+ ({parsed,out})`);
+ assert.equal(result.out.message,'PM plus 11');
+ assert.equal(result.parsed.length,2);
+});
+test('latest insulin scan preserves skipped cycles and stops at the preceding shot',()=>{
+ const run=context();
+ const result=run(`
+ const values=Array(31).fill('');values[16]='SKIP';values[2]='2';values[3]='7:00 AM';
+ shotTime=(date,text)=>text?new Date(0):null;
+ events([{values,date:'2027-01-02'},{get values(){throw Error('too far')}}],new Date(),true)`);
+ assert.equal(result.length,2);
+ assert.ok(result[0].skip && result[1].valid);
+});
