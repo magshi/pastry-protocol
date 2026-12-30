@@ -237,16 +237,41 @@ function cellDay(raw, display, sheetZone) {
   }
   return '';
 }
-function rowsForYear(ss, year, required = true, includeNotes = false, window = null) {
+// The annual template puts a banner in B and the opening date in A on
+// the next physical row. Remarks and calculated dates are not markers.
+function vialStart(raw,labels,zone,today) {
+  let latest='';
+  for(let i=0;i<raw.length;i++){
+    if (!/^new\s+lantus\s+vial\s+opened[.!]*$/i.test(String(raw[i][1]||'').trim())) continue;
+    if (!raw[i+1]) return null;
+    const date=cellDay(raw[i+1][0],labels ? labels[i+1][0] : raw[i+1][0],zone);
+    if (!date) return null;
+    if (date<=today && date>latest) latest=date;
+  }
+  return latest;
+}
+function previousVial(ss,year,today) {
+  try {
+    const sheet=yearSheet(ss,year,false);
+    if (!sheet || sheet.getLastRow()<FIRST) return null;
+    const range=sheet.getRange(FIRST,1,sheet.getLastRow()-FIRST+1,2);
+    return vialStart(range.getValues(),null,ss.getSpreadsheetTimeZone(),today);
+  } catch (_) {
+    // An unavailable older tab must not block today's dashboard.
+    return null;
+  }
+}
+function rowsForYear(ss, year, required = true, includeNotes = false, window = null, vial = null) {
   const sheet = yearSheet(ss, year, required);
   if (!sheet) return [];
   const count = sheet.getLastRow() - FIRST + 1;
   if (count <= 0) return [];
   // Scan the date column to preserve duplicate detection even on unsorted tabs.
-  const dates = sheet.getRange(FIRST, 1, count, 1);
+  const dates = sheet.getRange(FIRST, 1, count, vial ? 2 : 1);
   const raw = dates.getValues();
   const sheetZone = raw.some(r=>r[0] instanceof Date) ? ss.getSpreadsheetTimeZone() : null;
   const labels = window && raw.some(r=>r[0] && !(r[0] instanceof Date)) ? dates.getDisplayValues() : null;
+  if (vial && vial.opened==='') vial.opened=vialStart(raw,labels,sheetZone,window.to);
   const full = window ? null : sheet.getRange(FIRST,1,count,31);
   const shown = full ? full.getDisplayValues() : null;
   const seen = new Set(), rows = [];
@@ -272,19 +297,21 @@ function findRow(ss, date) {
   if (!row) fail(`No row for ${date}. Nothing saved.`);
   return row;
 }
-function history(ss, now, includeNotes = false, days = 0) {
+function history(ss, now, includeNotes = false, days = 0, vial = null) {
   const today = day(now), year = Number(today.slice(0,4));
   let from=today;
   for(let i=1;i<days;i++) from=previousDay(from);
   const window=days ? {from,to:today} : null;
-  const rows=rowsForYear(ss,year,false,includeNotes,window);
+  const rows=rowsForYear(ss,year,false,includeNotes,window,vial);
   if (!window || Number(from.slice(0,4))<year) {
-    rows.push(...rowsForYear(ss,year-1,false,includeNotes,window));
+    rows.push(...rowsForYear(ss,year-1,false,includeNotes,window,vial));
+  } else if (vial && vial.opened==='') {
+    vial.opened=previousVial(ss,year-1,today);
   }
   return rows.filter(r=>r.date <= today).sort((a,b)=>b.date.localeCompare(a.date));
 }
-function dashboardHistory(ss,now) {
-  const rows=history(ss,now,true,7);
+function dashboardHistory(ss,now,vial) {
+  const rows=history(ss,now,true,7,vial);
   const today=day(now);
   if (!rows.some(r=>r.date===today)) return rows;
   // Reserve two dates for overnight glucose ordering. Skips need earlier
@@ -388,7 +415,8 @@ function lastGlucose(ss, now) {
 }
 // Share a single sheet snapshot across all three dashboard sections.
 function overview(ss, now) {
-  const rows = dashboardHistory(ss,now);
+  const vial={opened:''};
+  const rows = dashboardHistory(ss,now,vial);
   const date = day(now);
   const row = rows.find(r=>r.date===date);
   if (!row) fail(`No row for ${date}. Check the annual tab.`);
@@ -402,6 +430,7 @@ function overview(ss, now) {
   }
   return todayStatus(row, {
     preshotTimes,
+    vialOpened:vial.opened || null,
     glucose: glucoseSummary(rows, now),
     insulin: insulinSummary(rows, now)
   });

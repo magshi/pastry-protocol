@@ -12,7 +12,7 @@ const html = `<!doctype html>
 <div class="cycle pm"><div class="cycleheader"><span class="cycleicon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><path d="M20 4.5A15.6 15.6 0 1 0 35.5 23C23 31 10 16 20 4.5Z"/><g fill="currentColor" stroke="none"><path d="M28 4q.5 7 5 7-4.5 0-5 7-.5-7-5-7 4.5 0 5-7M36 13q.3 4 3 4-2.7 0-3 4-.3-4-3-4 2.7 0 3-4"/><circle cx="22" cy="18" r="1"/></g></svg></span><h3>Evening (PM)</h3></div><form data-action="pm_preshot" class="entry"><label for="pmBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="pmBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="pm_insulin" class="entry"><label for="pmDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="pmDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
 <button class="primary" id="openmid">+ Mid-cycle reading</button><section class="panel mid"><div class="cycleheader"><span class="cycleicon">◷</span><h3>Mid-cycle glucose</h3></div><form data-action="mid_cycle" class="entry"><label for="midBg">Glucose reading</label><div class="fieldrow"><div class="field"><input id="midBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Preview</button></div><p class="small hint">Uses the last recorded shot to find the right +hour column.</p><p class="status" role="status"></p></form></section>
 <button id="opennote"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/></svg> Add a remark</button><section class="panel remarks"><h2>Remarks</h2><form data-action="remarks" class="entry"><label for="remark">Add a note</label><div id="topics" aria-label="Remark prompts"><button type="button">Appetite</button><button type="button">Medication</button><button type="button">Stool</button><button type="button">Ketones</button></div><textarea id="remark" rows="3" maxlength="2000" placeholder="Appetite, medication, symptoms…" required></textarea><button class="primary" type="submit">Save remark</button><p class="small hint">Appends a timestamped note to today's remarks.</p><p class="status" role="status"></p></form></section>
-<div class="utilities"><!--sheet-link--></div><details id="week" class="panel latest"><summary>Glucose history</summary><div id="range"><button type="button" aria-pressed="true">7 days</button><button type="button" aria-pressed="false">14 days</button></div><p id="weekState" role="status"></p><div id="weekData"></div></details><details class="panel latest"><summary>Today’s entries</summary><h2>On the sheet today</h2><p id="today" role="status"></p><div class="sectionhead"><h2>Latest records</h2><button class="secondary" id="refresh">Refresh</button></div><p id="lastGlucose">Glucose: not loaded</p><p id="lastInsulin">Insulin: not loaded</p><p class="small">Records may be stale. Check the sheet or your own administration records before making treatment decisions.</p></details>
+<p id="vial" hidden></p><div class="utilities"><!--sheet-link--></div><details id="week" class="panel latest"><summary>Glucose history</summary><div id="range"><button type="button" aria-pressed="true">7 days</button><button type="button" aria-pressed="false">14 days</button></div><p id="weekState" role="status"></p><div id="weekData"></div></details><details class="panel latest"><summary>Today’s entries</summary><h2>On the sheet today</h2><p id="today" role="status"></p><div class="sectionhead"><h2>Latest records</h2><button class="secondary" id="refresh">Refresh</button></div><p id="lastGlucose">Glucose: not loaded</p><p id="lastInsulin">Insulin: not loaded</p><p class="small">Records may be stale. Check the sheet or your own administration records before making treatment decisions.</p></details>
 </section>
 </main>
 <dialog id="confirm"><form method="dialog"><h2>Confirm insulin record</h2><p id="confirmText"></p><p class="small">Only confirm if you have already given this exact dose to Croissant.</p><div class="buttonrow"><button class="secondary" value="cancel">Cancel</button><button class="primary" value="confirm">Yes, already given</button></div></form></dialog>
@@ -108,7 +108,7 @@ dialog.sheet{position:fixed;inset:auto 0 0;width:100%;max-width:480px;max-height
 .sheet .primary,.sheet .cancel,#syncBtn{width:100%;min-height:50px;font-size:17px}
 .sheet .cancel,#done{background:none;color:#ffdfaa}#done{padding:8px}
 .sheet p{overflow-wrap:anywhere}.sheet textarea{width:100%;font-size:17px}
-.utilities{display:flex;justify-content:center;margin:5px auto}
+#vial{margin:6px auto 14px;text-align:center;color:#ffdfaa;font-size:15px}.utilities{display:flex;justify-content:center;margin:5px auto}
 .latest{background:none;border-radius:0;border-top:1px solid #bb849744;box-shadow:none;padding:0;margin:0}
 .latest summary{min-height:48px;padding:13px;color:#f1d2bc}
 #range{display:flex;gap:5px;background:#502039;padding:4px;border-radius:28px;margin-bottom:15px}
@@ -440,6 +440,16 @@ function saveSnapshot(x){
  }
  try{localStorage.setItem(snapshotKey,JSON.stringify(saved))}catch{}
 }
+function vialLabel(opened,day){
+ if(!opened||opened>day)return "";
+ const start=new Date(opened+"T00:00:00Z");
+ if(!Number.isFinite(+start)||start.toISOString().slice(0,10)!==opened)return "";
+ const age=(Date.parse(day+"T00:00:00Z")-start.getTime())/86400000;
+ if(!Number.isInteger(age)||age<0)return "";
+ if(age===0)return "Lantus vial · Opened today";
+ const date=start.toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC",...(day.slice(0,4)!==opened.slice(0,4)?{year:"numeric"}:{})});
+ return "Lantus vial · "+age+(age===1?" day":" days")+" old · Opened "+date;
+}
 function paint(id,msg){$(id).textContent=msg;summary(id,msg)}
 async function refresh(){
  if(busy||!config)return;
@@ -447,6 +457,7 @@ async function refresh(){
  try{await refreshInside()}finally{setBusy(false)}
 }
 async function refreshInside(){
+ $("vial").hidden=true;
  try{await updateDashboard()}catch{
   invalidate();
   showCycles(null,"stale");
@@ -479,6 +490,8 @@ async function updateDashboard(){
  const snapshot={day,scope,at:start};
  if(today){
   snapshot.today={date:r.date,cycles:r.cycles};
+  $("vial").textContent=vialLabel(r.vialOpened,day);
+  $("vial").hidden=!$("vial").textContent;
   showCycles(snapshot.today,"fresh");
   $("today").textContent=[r.date,...["am","pm"].map(k=>{
    const c=r.cycles[k];
@@ -662,6 +675,8 @@ async function proxy(request,env){
     }
     if(p.action==="today"&&r.success){
       result.date=r.date;
+      if(typeof r.vialOpened==="string" && /^\d{4}-\d{2}-\d{2}$/.test(r.vialOpened) && r.vialOpened<=r.date)
+        result.vialOpened=r.vialOpened;
       result.cycles=projectCycles(r.cycles);
       for(const k of ["am","pm"]){
         const stamp=r.preshotTimes?.[k];

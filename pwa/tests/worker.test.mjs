@@ -96,13 +96,13 @@ test('clears legacy storage and never persists new credentials',async()=>{
  assert.match(js,/localStorage.removeItem/);assert.deepEqual(js.match(/localStorage\.(?:getItem|setItem)\([^;\n}]+/g),
   ['localStorage.getItem(snapshotKey))','localStorage.setItem(snapshotKey,JSON.stringify(saved))']);
 });
-test('today forwards only cycle data',async()=>{
+test('today forwards cycle data and an optional vial date',async()=>{
  const old=globalThis.fetch;
  try{
  const cycle={glucose:'101',dose:'',time:'',readings:Array(11).fill(''),secret:'ignored'};
- globalThis.fetch=async()=>Response.json({success:true,message:'ok',date:'2026-12-29',cycles:{am:cycle,pm:cycle}});
+ globalThis.fetch=async()=>Response.json({success:true,message:'ok',date:'2026-12-29',vialOpened:'2026-12-01',cycles:{am:cycle,pm:cycle}});
  const response=await worker.fetch(req({...base,action:'today'}));
- const data=await response.json();assert.equal(data.cycles.am.glucose,'101');assert.equal(data.cycles.pm.secret,undefined);
+ const data=await response.json();assert.equal(data.cycles.am.glucose,'101');assert.equal(data.cycles.pm.secret,undefined);assert.equal(data.vialOpened,'2026-12-01');
  }finally{globalThis.fetch=old}
 });
 
