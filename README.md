@@ -29,6 +29,8 @@ The dashboard displays the latest records and today's AM/PM entries. A checkmark
 
 ## Shortcuts
 
+Optionally [set up one shared Croissant API shortcut](shortcuts/shared-api.md) to maintain the /exec URL and SIRI_TOKEN in one place. Existing shortcuts can keep calling Apps Script directly.
+
 Create a shortcut with Get Contents of URL (POST, JSON body), Get Dictionary Value (key message, from Contents of URL), and Speak Text (Dictionary Value). Set token to SIRI_TOKEN and action to the command name in the table. For numeric commands requiring a value, prepend Ask for Input (Number), and set the JSON value field to that input. Allow decimal numbers for insulin. Use a distinct shortcut name and invoke it with Siri.
 
 | Shortcut | action | value |
