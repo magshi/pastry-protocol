@@ -84,21 +84,42 @@ body:has(#retryActions:not([hidden])) #log>.sheet-link{display:none}
 const js = `"use strict";
 const $=id=>document.getElementById(id);
 const key="croissant-connection-v1";
-let config=null, busy=false, pendingRemark=null;
+let settingsOpen=false, deploymentTail="", config=null, busy=false, pendingRemark=null;
 function setStatus(el, message, good){el.textContent=message;el.className="status "+(good?"ok":"error")}
 function clockDay(){return new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
-function render(){ $("date").textContent=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"long",month:"long",day:"numeric"}).format(new Date());$("connection").textContent=config?"Connected":"Not connected";$("connection").classList.toggle("connected",!!config);$("log").hidden=!config;$("setup").hidden=!!config; }
+function render(){ $("date").textContent=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"long",month:"long",day:"numeric"}).format(new Date());$("connection").textContent=config?"Connection saved"+(deploymentTail?" · Deployment …"+deploymentTail:""):"Not connected";$("connection").classList.toggle("connected",!!config);$("log").hidden=!config;$("setup").hidden=!!config&&!settingsOpen; }
 function validateEndpoint(value){try{const u=new URL(value);return u.origin==="https://script.google.com"&&/^\\/macros\\/s\\/[A-Za-z0-9_-]+\\/exec$/.test(u.pathname)&&!u.search&&!u.hash&&!u.username&&!u.password}catch{return false}}
 async function restore(){
  try{localStorage.removeItem(key)}catch{}
  setBusy(true);
- try{const state=await request("connection_status",undefined,true,{cache:true});config=state.success;scope=state.scope||"";if(!config)invalidate()}
+ try{const state=await request("connection_status",undefined,true,{cache:true});config=state.success;deploymentTail=state.deploymentTail||"";scope=state.scope||"";if(!config)invalidate()}
  catch(e){setStatus($("setupStatus"),e.message,false)}
  finally{render();setBusy(false)}
  if(config)refresh()
 }
-function setBusy(on){busy=on;document.querySelectorAll("button").forEach(b=>{if(!b.closest("dialog"))b.disabled=on})}
-async function request(action,value,cfg=config,extra={}){if(!cfg)throw Error("Connect your sheet first.");if(!navigator.onLine)throw Error("Offline. Nothing was sent.");const response=await fetch("/api/log",{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",body:JSON.stringify({...(action==="connect"?cfg:action==="connection_status"?{}:{scope}),action,...(value===undefined?{}:{value}),...extra})});let data;try{data=await response.json()}catch{throw Error("Could not verify the result. Check the spreadsheet before retrying.")}if(!response.ok)throw Error(data.message||"Could not verify the result. Check the spreadsheet before retrying.");return data}
+function setBusy(on){busy=on;document.querySelectorAll("button").forEach(b=>{if(b.id!=="settingsBtn"&&!b.closest("dialog"))b.disabled=on})}
+async function request(action,value,cfg=config,extra={}){
+ if(!cfg)throw Error("Connect your sheet first.");
+ if(!navigator.onLine)throw Error("Offline. Nothing was sent.");
+ const reading=["connection_status","today","last_glucose","last_insulin","care_week"].includes(action);
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),reading?12000:45000);
+ try{
+  const response=await fetch("/api/log",{
+   method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",
+   signal:controller.signal,
+   body:JSON.stringify({...(action==="connect"?cfg:action==="connection_status"?{}:{scope}),action,...(value===undefined?{}:{value}),...extra})
+  });
+  if(response.redirected||response.status===401)throw Error("Please reopen the app and sign in again.");
+  const data=await response.json();
+  if(!response.ok||typeof data?.success!=="boolean")throw Error(data?.message||"Could not verify the result.");
+  return data;
+ }catch(e){
+  if(controller.signal.aborted)throw Error(reading?"The connection timed out. Reload to try again.":"Timed out. The result is unknown. Verify before retrying.");
+  if(e instanceof SyntaxError)throw Error("Could not verify the response. Reopen the app and sign in again.");
+  throw e;
+ }finally{clearTimeout(timer)}
+}
 function toggleForm(f,btn){
  const open=f.hidden;
  document.querySelectorAll(".cycle .entry").forEach(x=>x.hidden=true);
@@ -312,11 +333,11 @@ async function refreshInside(){
  for(const id of ids)paint(id,old?.[id]||"…");
  showCycles(old?.today||null);
  $("today").textContent="Checking today’s entries…";
- const read=async action=>{try{return await request(action)}catch{return {success:false,message:"Could not reach the sheet."}}};
+ const read=async action=>{try{return await request(action)}catch(e){return {success:false,unreachable:true,message:e.message||"Could not reach the sheet."}}};
  const r=await read("today");
  // Older scripts and missing annual rows can still supply individual summaries.
- const g=r.glucose||await read("last_glucose");
- const i=r.insulin||await read("last_insulin");
+ const g=r.unreachable?r:r.glucose||await read("last_glucose");
+ const i=r.unreachable?r:r.insulin||await read("last_insulin");
  const fresh=day===clockDay();
  const today=fresh&&r.success&&r.date===day&&["am","pm"].every(k=>Array.isArray(r.cycles?.[k]?.readings));
  const snapshot={day,scope,at:start};
@@ -344,16 +365,16 @@ async function refreshInside(){
  $("retryActions").hidden=!!(today&&g.success&&i.success);
  notice.textContent=!today?"Couldn’t verify today’s entries. Check the sheet before logging.":!g.success||!i.success?"Some records couldn’t be verified. Check the sheet.":"";
 }
-$("settingsBtn").addEventListener("click",()=>{$("setup").hidden=!$("setup").hidden;if(!$("setup").hidden&&config){$("endpoint").value="";$("token").value="";$("token").placeholder="Enter token to reconnect"}});
+$("settingsBtn").addEventListener("click",()=>{settingsOpen=$("setup").hidden;$("setup").hidden=!settingsOpen;if(!$("setup").hidden&&config){$("endpoint").value="";$("token").value="";$("token").placeholder="Enter token to reconnect"}});
 $("forgetBtn").addEventListener("click",async()=>{
  if(!confirm("Remove the saved connection across your devices?"))return;
  setBusy(true);
  try{await request("disconnect",undefined,true)}catch(e){setStatus($("setupStatus"),e.message,false);return}finally{setBusy(false)}
-try{localStorage.removeItem(key)}catch{}clearWeek();invalidate();scope="";config=null;pendingRemark=null;$("today").textContent="";$("connectForm").reset();$("lastGlucose").textContent="Glucose: not loaded";$("lastInsulin").textContent="Insulin: not loaded";document.querySelectorAll(".entry").forEach(f=>{f.reset();f.querySelector(".status").textContent=""});setStatus($("setupStatus"),"Connection removed from your account.",true);render()});
+try{localStorage.removeItem(key)}catch{}clearWeek();invalidate();deploymentTail="";scope="";config=null;pendingRemark=null;$("today").textContent="";$("connectForm").reset();$("lastGlucose").textContent="Glucose: not loaded";$("lastInsulin").textContent="Insulin: not loaded";document.querySelectorAll(".entry").forEach(f=>{f.reset();f.querySelector(".status").textContent=""});setStatus($("setupStatus"),"Connection removed from your account.",true);render()});
 $("connectForm").addEventListener("submit",async e=>{e.preventDefault();if(busy)return;const endpoint=$("endpoint").value.trim(),token=$("token").value.trim();if(!validateEndpoint(endpoint)||!token){setStatus($("setupStatus"),"Enter a valid Google Apps Script /exec URL and token.",false);return}setBusy(true);setStatus($("setupStatus"),"Checking connection…",true);try{const candidate={endpoint,token};const result=await request("connect",undefined,candidate);if(!result.success&&!/^No glucose entries found\\./.test(result.message)){setStatus($("setupStatus"),result.message,false);return}invalidate();scope=result.scope||"";pendingRemark=null;
  document.querySelectorAll(".entry").forEach(f=>{f.reset();f.querySelector(".status").textContent=""});
  $("receipt").textContent="";
- config=true;$("endpoint").value="";$("setupStatus").textContent="";$("token").value="";render();await refreshInside()}catch(e){setStatus($("setupStatus"),e.message,false)}finally{setBusy(false)}});
+ settingsOpen=false;deploymentTail=new URL(endpoint).pathname.split("/")[3].slice(-8);config=true;$("endpoint").value="";$("setupStatus").textContent="";$("token").value="";render();await refreshInside()}catch(e){setStatus($("setupStatus"),e.message,false)}finally{setBusy(false)}});
 function confirmDose(cycle,value){return new Promise(resolve=>{const d=$("confirm");$("confirmText").textContent="Record "+value+" units of "+cycle+" insulin, given now?";d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal()})}
 function confirmMid(message){return new Promise(resolve=>{const d=$("midConfirm");$("midConfirmText").textContent=message;d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal()})}
 $("midCancel").addEventListener("click",()=>$("midConfirm").close("cancel"));
@@ -460,7 +481,7 @@ async function proxy(request,env){
       if(p.action==="disconnect")return await store.remove(p.scope)
         ?json({success:true,message:"Removed."}):err("Connection changed. Reload before disconnecting.",409);
       const saved=await store.read();
-      if(p.action==="connection_status")return json({...(saved&&p.cache===true?{scope:saved.scope}:{}),success:!!saved,message:saved?"Connected":"Setup required"});
+      if(p.action==="connection_status")return json({...(saved&&p.cache===true?{scope:saved.scope,deploymentTail:new URL(saved.endpoint).pathname.split("/")[3].slice(-8)}:{}),success:!!saved,message:saved?"Connected":"Setup required"});
       if(!saved)return err("Connect your sheet in settings.",409);
       // An already open tab must never silently switch sheets after a reconnect.
       if((writes.has(p.action)||p.scope!==undefined)&&p.scope!==saved.scope)

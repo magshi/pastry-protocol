@@ -133,6 +133,11 @@ test('stale tabs cannot write to or remove a replacement connection',async()=>{
   assert.equal(calls,0);
  }finally{globalThis.fetch=old}
 });
+test('masked deployment ID is available without the token or URL',async()=>{
+ const info=await (await worker.fetch(req({action:'connection_status',cache:true}))).json();
+ assert.equal(info.deploymentTail,'ployment');
+ assert.deepEqual(Object.keys(info).sort(),['deploymentTail','message','scope','success']);
+});
 test('encrypted connection survives reload, is isolated, and can be deleted',async()=>{
  const bytes=[...objects.values()][0];
  assert.ok(!new TextDecoder().decode(bytes).includes('mock'));
