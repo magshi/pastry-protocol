@@ -85,3 +85,13 @@ Use this repository as the source of truth. The PWA directory is introduced by P
 3. For Sites, copy the reviewed pwa/worker, pwa/scripts, pwa/tests and pwa/package.json into the private Sites checkout. Preserve its tracked .openai/hosting.json and host secrets. For a new checkout use pwa/.openai/hosting.example.json as a template. Configure R2 as BUCKET and a secret CONNECTION_KEY generated once with openssl rand -hex 32.
 4. From the Sites checkout run npm run build and npm run validate. From the clean reviewed GitHub checkout verify each copied directory with diff -ru pwa/worker "$SITE/worker" (repeat for scripts and tests) and cmp pwa/package.json "$SITE/package.json", where SITE is the absolute Sites checkout path. Stop on differences. Publish through Sites with owner-only access.
 5. Record the GitHub SHA and corresponding Sites version or Apps Script deployment version in the release notes. Verify read-only commands. Bring any emergency production edits back through a PR before the next release.
+
+## Local Apps Script deployment with clasp (optional)
+
+Use Node.js 22+ and [enable the Apps Script API](https://script.google.com/home/usersettings). From the root of your pastry-protocol checkout, run `npm install` and `npm run clasp:login`. If you have no local configuration yet, copy `.clasp.example.json` to `.clasp.json`. Enter the existing standalone project's Script ID from Project Settings. Keep that file and your credentials private.
+
+1. Back up remote files and compare the manifest, scopes and time zone. A push replaces project files. Preserve Script Properties including SIRI_TOKEN and PWA_TOKEN.
+2. Run `npm run clasp:status`. Stop unless only Code.gs and appsscript.json are tracked for upload.
+3. Run `npm run clasp:deployments` and identify the existing web app deployment ID from its /exec URL.
+4. For an authorized release, run `npm run clasp:push`. After a successful push, verify the remote code matches the reviewed revision. Run `npm run clasp:deploy -- EXISTING_DEPLOYMENT_ID` with the actual ID. This versions the remote project and preserves the URL. Both commands run local tests first.
+5. Check `last_glucose` from each client. To roll back, edit the same deployment in Manage deployments and choose the previous version. The PWA is released separately.
