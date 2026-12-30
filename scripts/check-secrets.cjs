@@ -1,0 +1,33 @@
+// Offline checks for the credential formats used here. Never print matches.
+const {execFileSync}=require('node:child_process');
+const {readFileSync}=require('node:fs');
+const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:64*1024*1024});
+function sensitive(path,body){
+  return /(^|\/)(\.clasp(rc)?\.json|\.env(\..+)?|hosting\.json|[^/]*\.csv)$/i.test(path)
+    || /(?:script\.google\.com\/macros\/s\/|docs\.google\.com\/spreadsheets\/d\/)[\w-]{25,}/.test(body)
+    || /(?:SIRI_TOKEN|PWA_TOKEN|API_TOKEN|CONNECTION_KEY|SPREADSHEET_ID|CARE_SHEET_ID|token|scriptId)["']?\s*[:=,]\s*["'](?!REPLACE_WITH_)[\w-]{20,}/i.test(body)
+    || /\b(?:github_pat_[\w]{30,}|gh[pousr]_\w{30,}|AIza[\w-]{35}|AKIA[A-Z0-9]{16})\b|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|["'][a-fA-F0-9]{64}["']/.test(body);
+}
+module.exports=sensitive;
+if(require.main===module){
+ const seen=new Set();
+ const history=process.argv.includes('--history');
+ if(history&&git('rev-parse','--is-shallow-repository').trim()==='true')throw Error('Fetch full history first');
+ const refs=history?git('rev-list','--all').trim().split('\n'):[null];
+ for(const ref of refs){
+   const entries=ref?git('ls-tree','-rz',ref):git('ls-files','-z');
+   for(const entry of entries.split('\0').filter(Boolean)){
+     const idx=entry.indexOf('\t');
+     const path=ref?entry.slice(idx+1):entry;
+     const sha=ref?entry.slice(0,idx).split(' ')[2]:'';
+     if(seen.has(path+sha))continue;
+     seen.add(path+sha);
+     const body=ref?git('cat-file','blob',sha):readFileSync(path,'utf8');
+     if(sensitive(path,body)){
+       console.error('Review possible private material',JSON.stringify(path),ref||'working tree');
+       process.exitCode=1;
+     }
+   }
+ }
+ console.log('Checked',seen.size,'file versions.');
+}
