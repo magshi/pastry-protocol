@@ -120,7 +120,7 @@ test('dashboard projection strips unexpected properties and rejects partial cycl
    assert.equal((await read()).status,502);
  }finally{globalThis.fetch=old}
 });
-test('week requires seven consecutive dates and omits unknown fields',async()=>{
+test('week requires seven or fourteen consecutive dates and omits unknown fields',async()=>{
  const old=globalThis.fetch;
  try{
   const days=Array.from({length:7},(_,n)=>({date:'2026-12-'+(30-n),missing:true,secret:'ignored'}));
@@ -130,6 +130,14 @@ test('week requires seven consecutive dates and omits unknown fields',async()=>{
   assert.equal(r.remarks,'today');
   assert.equal(r.days.length,7);
   assert.equal(r.days[0].secret,undefined);
+  const longer=()=>worker.fetch(req({action:'care_week',days:14}));
+  assert.equal((await (await longer()).json()).days.length,7);
+  for(let n=7;n<14;n++)days.push({date:'2026-12-'+(30-n),missing:true});
+  assert.equal((await read()).status,502);
+  assert.equal((await (await longer()).json()).days.length,14);
+  days[13].date=days[12].date;
+  assert.equal((await longer()).status,502);
+  days.length=7;
   days[2].date=days[1].date;
   assert.equal((await read()).status,502);
  }finally{globalThis.fetch=old}

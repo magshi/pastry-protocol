@@ -32,12 +32,12 @@ function admit(props, client, now) {
   return true;
 }
 // Keep day labels tied to sheet rows. Overnight readings stay with their PM cycle.
-function careWeek(ss, now) {
+function careWeek(ss, now, daysRequested) {
   const today = day(now);
   const rows = history(ss,now);
   const days = [];
   let date = today;
-  for (let n=0;n<7;n++,date=previousDay(date)) {
+  for (let n=0;n<(daysRequested===14?14:7);n++,date=previousDay(date)) {
     const row = rows.find(r=>r.date===date);
     if (!row) {
       days.push({date,missing:true});
@@ -97,7 +97,7 @@ function handleRequest(e, audit) {
     // Compare after obtaining the lock. Siri and older Workers omit this field.
     if (p.expected_date !== undefined && p.expected_date !== today)
       return reply(false,'The sheet date changed. Nothing saved. Review the date before logging.');
-    if (action === 'care_week' && client === 'pwa') return careWeek(ss, now);
+    if (action === 'care_week' && client === 'pwa') return careWeek(ss, now, p.days);
     if (action === 'last_insulin') return lastInsulin(ss, now);
     if (action === 'last_glucose') return lastGlucose(ss, now);
     if (action === 'mid_cycle') return midCycle(ss, now, p, secret);

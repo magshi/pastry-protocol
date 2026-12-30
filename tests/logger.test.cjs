@@ -84,6 +84,10 @@ test('care week crosses January 1 and only includes remarks from today',()=>{
  });
  careWeek({},new Date())`);
  assert.equal(result.days.length,7);
+ const twoWeeks=run('careWeek({},new Date(),14)');
+ assert.equal(twoWeeks.days.length,14);
+ assert.equal(twoWeeks.days[13].date,'2026-12-19');
+ assert.equal(run('careWeek({},new Date(),30)').days.length,7);
  assert.equal(result.days[1].date,'2026-12-31');
  assert.equal(result.days[1].cycles.pm.readings[10],'123');
  assert.equal(result.days[2].missing,true);
