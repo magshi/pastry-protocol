@@ -62,20 +62,21 @@ function todayStatus(row, summary = {}) {
   return reply(true,'Current sheet entries.',{date:row.date,cycles:cycleValues(row),...summary});
 }
 function doPost(e) {
-  let client='', action='', result;
+  let client='', action='', stage='request', result;
+  const started=Date.now();
   try {
-    result = handleRequest(e, (who,what)=>{client=who;action=what;});
+    result = handleRequest(e, (who,what,step)=>{client=who;action=what;stage=step;});
     return result;
   } finally {
     if (client) {
       let success=false;
       try { success=JSON.parse(result.getContent()).success===true; } catch (_) {}
-      console.log(JSON.stringify({client,action,success}));
+      console.log(JSON.stringify({client,action,success,stage,elapsedMs:Date.now()-started}));
     }
   }
 }
 function handleRequest(e, audit) {
-  let lock;
+  let lock, readOnly=false, stage='request';
   try {
     let p;
     try { p = JSON.parse(e.postData.contents); }
@@ -85,15 +86,28 @@ function handleRequest(e, audit) {
     const client=clientFor(p.token,props), secret=p.token;
     if (!client) return reply(false,'Unauthorized request.');
     if (!ACTIONS.includes(p.action)) return reply(false,'Unknown action.');
-    audit(client,p.action);
+    const action = p.action;
+    const mark = step => { stage=step; audit(client,action,step); };
+    mark('authorized');
+    // Only these actions may proceed without exclusive spreadsheet access.
+    readOnly = ['today','last_glucose','last_insulin','care_week'].includes(action);
     if (client==='pwa' && p.action.endsWith('_skip')) return reply(false,'Action not allowed.');
+    mark('lock');
     lock = LockService.getScriptLock();
-    lock.waitLock(10000);
+    if (!lock.tryLock(readOnly ? 1500 : 10000)) {
+      return reply(false, readOnly ? 'Sheet busy. Refresh in a moment.' : 'Sheet busy. Nothing saved by this request. Check the sheet before retrying.');
+    }
+    mark('rate_limit');
     if (!admit(props,client,Date.now())) return reply(false,"Too many requests. Wait one minute.");
+    if (readOnly) {
+      lock.releaseLock();
+      lock=null;
+    }
+    mark('open');
     const ss = SpreadsheetApp.openById(spreadsheetId());
     const now = new Date();
     const today = day(now);
-    const action = p.action;
+    mark(readOnly ? 'read' : 'record');
     // Compare after obtaining the lock. Siri and older Workers omit this field.
     if (p.expected_date !== undefined && p.expected_date !== today)
       return reply(false,'The sheet date changed. Nothing saved. Review the date before logging.');
@@ -141,7 +155,10 @@ function handleRequest(e, audit) {
     fail('Unknown action.');
   } catch (err) {
 
-    return reply(false, err.userSafe ? err.message : 'Unable to complete the request. Check the spreadsheet before retrying.');
+    if (err && err.userSafe) return reply(false,err.message);
+    if (stage==='open') return reply(false,'Could not open the spreadsheet. Check the script configuration and access.');
+    if (readOnly) return reply(false,'Could not read the spreadsheet. Refresh or check the sheet.');
+    return reply(false,'Unable to complete the request. Check the spreadsheet before retrying.');
   } finally {
     if (lock && lock.hasLock()) lock.releaseLock();
   }
