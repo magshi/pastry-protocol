@@ -9,6 +9,8 @@ async function home(value,headers={'oai-authenticated-user-id':'test'}){
 }
 test('signed in home links directly to Sheets without exposing credentials',async()=>{
  const page=await home(id);
+ assert.match(page,/<dialog id="setup"[^]*?Open spreadsheet<\/a>[^]*?<\/dialog>/);
+ assert.equal(page.match(/Open spreadsheet/g)?.length,1);
  assert.ok(page.includes('href="https://docs.google.com/spreadsheets/d/'+id+'/edit" target="_blank" rel="noopener noreferrer">Open spreadsheet</a>'));
 });
 test('omit link for missing identity, missing config or invalid ID',async()=>{
