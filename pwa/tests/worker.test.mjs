@@ -87,6 +87,21 @@ test('today forwards only cycle data',async()=>{
  }finally{globalThis.fetch=old}
 });
 
+test('dashboard projection strips unexpected properties and rejects partial cycles',async()=>{
+ const old=globalThis.fetch;
+ const cycle={glucose:'',dose:'',time:'',readings:Array(11).fill('')};
+ try{
+   globalThis.fetch=async(_,options)=>{
+     assert.equal(JSON.parse(options.body).summary,true);
+     return Response.json({success:true,message:'ok',cycles:{am:cycle,pm:cycle},
+       glucose:{success:true,message:'record',token:'private'}});
+   };
+   const read=()=>worker.fetch(req({action:'today'}));
+   assert.deepEqual((await (await read()).json()).glucose,{success:true,message:'record'});
+   cycle.readings.pop();
+   assert.equal((await read()).status,502);
+ }finally{globalThis.fetch=old}
+});
 test('encrypted connection survives reload, is isolated, and can be deleted',async()=>{
  const bytes=[...objects.values()][0];
  assert.ok(!new TextDecoder().decode(bytes).includes('mock'));

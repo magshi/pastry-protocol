@@ -22,3 +22,14 @@ test('reload shows saved values until reads settle, then reports unsupported tod
  const next=c.refreshInside();assert.match(el.notice.textContent,/Saved view/);assert.equal(el.lastGlucose.textContent,'last_glucose');
  await next;assert.match(el.notice.textContent,/Update Apps Script/);assert.ok(!JSON.parse(stored).today);
 });
+test('one read refreshes a modern dashboard, including a failed summary',async()=>{
+ const calls=[],el={},cycle={readings:Array(11).fill(''),glucose:'',dose:'',time:''};
+ const c=vm.createContext({clockDay:()=>'day',$:id=>el[id]??={},summary(){},showCycles(){},
+ request:async a=>{calls.push(a);return {success:true,date:'day',cycles:{am:cycle,pm:cycle},
+ glucose:{success:true,message:'reading'},insulin:{success:false,message:'check'}}}});
+ vm.runInContext(code,c);await c.refreshInside();
+ assert.deepEqual(calls,['today']);
+ assert.equal(el.lastGlucose.textContent,'reading');
+ assert.equal(el.lastInsulin.textContent,'check');
+ assert.match(el.notice.textContent,/verified/);
+});
