@@ -238,7 +238,11 @@ test('token-only secret uses the sole encrypted destination and never falls back
 
 test('journal dividers are decorative and the browser favicon is a separate RGBA PNG',async()=>{
  const page=await (await worker.fetch(new Request(origin))).text();
- assert.equal(page.match(/<div class="sprig" aria-hidden="true">/g).length,10);
+ assert.equal(page.match(/<div class="sprig" aria-hidden="true">/g).length,1);
+ assert.equal(page.match(/<div class="hairline" aria-hidden="true">/g).length,7);
+ assert.match(page,/class="accent stem" aria-hidden="true">[^]*?<\/svg><\/div><div class="cycle pm">/);
+ assert.match(page,/class="accent sparkle" aria-hidden="true">[^]*?<\/svg><\/div><div class="actions">/);
+ assert.ok(page.includes('</details><div class="hairline" aria-hidden="true"></div><details'));
  assert.match(page,/rel="apple-touch-icon" href="\/portrait-192.png"/);
  assert.match(page,/rel="icon" type="image\/png" sizes="64x64" href="\/croissant.png"/);
  for(const path of ['/croissant.png','/favicon.ico']){
