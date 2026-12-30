@@ -33,3 +33,38 @@ test('one read refreshes a modern dashboard, including a failed summary',async()
  assert.equal(el.lastInsulin.textContent,'check');
  assert.match(el.notice.textContent,/verified/);
 });
+test('legacy reads share a deadline and stop after timeout',async()=>{
+ const deadlines=[],el={};
+ const c=vm.createContext({clearWeek(){},clockDay:()=>'day',$:id=>el[id]??={},summary(){},showCycles(){},
+ request:async(a,v,cfg,extra,deadline)=>{
+  deadlines.push(deadline);
+  if(a==='today')return {success:false,message:'Unknown action.'};
+  throw Error('Request timed out');
+ }});
+ vm.runInContext(code,c);await c.refreshInside();
+ assert.equal(deadlines.length,2);
+ assert.ok(Number.isFinite(deadlines[0]));
+ assert.equal(deadlines[0],deadlines[1]);
+ assert.match(el.setupStatus.textContent,/timed out/);
+});
+test('a failed dashboard read stops summary and history fan-out',async()=>{
+ for(const message of ['Sheet busy. Refresh in a moment.','Unable to complete the request.','Unauthorized request.']){
+  const calls=[],el={week:{open:true}};
+  const c=vm.createContext({clearWeek(){},clockDay:()=>'day',$:id=>el[id]??={},summary(){},showCycles(){},
+   loadWeek:()=>calls.push('history'),request:async a=>{calls.push(a);return {success:false,message}}});
+  vm.runInContext(code,c);await c.refreshInside();
+  assert.deepEqual(calls,['today']);
+  assert.equal(el.setupStatus.textContent,message);
+  assert.equal(el.retryActions.hidden,false);
+  assert.match(el.weekState.textContent,/paused/);
+ }
+});
+test('a failed render clears previously actionable fields',async()=>{
+ const el={},states=[];
+ const c=vm.createContext({clearWeek(){},clockDay:()=>'day',$:id=>el[id]??={},
+  summary(){throw Error('unexpected response')},showCycles:(_,state)=>states.push(state)});
+ vm.runInContext(code,c);await c.refreshInside();
+ assert.deepEqual(states,['stale']);
+ assert.equal(el.retryActions.hidden,false);
+ assert.match(el.setupStatus.textContent,/display/);
+});
