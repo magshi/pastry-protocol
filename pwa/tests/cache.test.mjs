@@ -94,3 +94,22 @@ test('blocked storage does not prevent loading the fresh dashboard',async()=>{
  assert.equal(el.lastGlucose.textContent,'fresh');
  assert.equal(el.setupStatus.textContent,'Connected');
 });
+test('vial age uses elapsed calendar days across DST and year boundaries',()=>{
+ const c=vm.createContext({});vm.runInContext(code,c);
+ assert.equal(c.vialLabel('2026-01-01','2026-01-01'),'Lantus vial · Opened today');
+ assert.match(c.vialLabel('2026-12-31','2027-01-01'),/1 day old · Opened Dec 31, 2026/);
+ assert.match(c.vialLabel('2026-03-07','2026-03-09'),/2 days old/);
+ for(const date of [null,undefined,'2026-02-31','2027-01-01'])assert.equal(c.vialLabel(date,'2026-12-30'),'');
+});
+test('vial age is visible only after a verified current-day refresh',async()=>{
+ let fail=false;
+ const el={},cycle={readings:[]},c=vm.createContext({clearWeek(){},clockDay:()=>'2026-12-30',$:id=>el[id]??={},summary(){},showCycles(){},
+  request:async()=>fail?{success:false,message:'Sheet busy.'}:{success:true,date:'2026-12-30',vialOpened:'2026-12-17',
+   cycles:{am:cycle,pm:cycle},glucose:{success:true,message:'ok'},insulin:{success:true,message:'ok'}}});
+ vm.runInContext(code,c);
+ await c.refreshInside();
+ assert.equal(el.vial.hidden,false);
+ assert.match(el.vial.textContent,/13 days old/);
+ fail=true;await c.refreshInside();
+ assert.equal(el.vial.hidden,true);
+});

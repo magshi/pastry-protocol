@@ -207,3 +207,33 @@ test('sparse and skip-only recent records fall back to full history',()=>{
   assert.equal(r,'full');
  }
 });
+test('vial banners use the next physical row, ignore remarks and reject missing dates',()=>{
+ const run=context();
+ run(`
+ cellDay=d=>/^\\d{4}-\\d{2}-\\d{2}$/.test(d)?d:'';
+ const marker=['','NEW LANTUS VIAL OPENED'];
+ const rows=[marker,['2026-04-01'],['',' New  Lantus vial opened! '],['2026-07-01'],
+  ['2026-08-01','', 'new vial'],marker,['2026-12-31']];
+ const opened=()=>vialStart(rows,null,'UTC','2026-12-30')`);
+ assert.equal(run('opened()'),'2026-07-01');
+ assert.equal(run("rows.push(marker,[''],['2026-11-01']);opened()"),null);
+ assert.equal(run("vialStart([['','New vial for PM shot'],['2026-01-01']],null,'UTC','2026-12-30')"),'');
+});
+test('dashboard reuses the date scan for vial markers, with older year fallback',()=>{
+ const run=context();
+ run(`
+ const dates=[['','NEW LANTUS VIAL OPENED'],['2026-12-20','100'],['2026-12-30','125']];
+ const ss={getSpreadsheetTimeZone:()=> 'UTC'};
+ day=()=> '2026-12-30';
+ cellDay=d=>d;
+ const widths=[];
+ yearSheet=(_,year)=>({getLastRow:()=>9,getRange:(first,col,count,width)=>{
+  widths.push(width);
+  const grid=year===2026?dates:[['','NEW LANTUS VIAL OPENED'],['2025-12-30','130']];
+  return {getValues:()=>grid,getDisplayValues:()=>width===2?grid:[Array(31).fill('')],getNotes:()=>[[]]};
+ }});
+ const readVial=()=>{const vial={opened:''};history(ss,new Date(),true,7,vial);return vial.opened}`);
+ assert.equal(run('readVial()'),'2026-12-20');
+ assert.equal(run('widths.join()'),'2,31');
+ assert.equal(run("dates[0][1]='';readVial()"),'2025-12-30');
+});
