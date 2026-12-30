@@ -20,7 +20,7 @@ test('reload shows saved values until reads settle, then reports unsupported tod
  const first=c.refreshInside();assert.match(el.notice.textContent,/Checking/);await first;
  assert.ok(!stored.includes('secret'));fail=true;
  const next=c.refreshInside();assert.match(el.notice.textContent,/Saved view/);assert.equal(el.lastGlucose.textContent,'last_glucose');
- await next;assert.match(el.notice.textContent,/Update Apps Script/);assert.ok(!JSON.parse(stored).today);
+ await next;assert.match(el.notice.textContent,/Couldn’t verify/);assert.ok(!JSON.parse(stored).today);
 });
 test('one read refreshes a modern dashboard, including a failed summary',async()=>{
  const calls=[],el={},cycle={readings:Array(11).fill(''),glucose:'',dose:'',time:''};
