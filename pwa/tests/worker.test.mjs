@@ -1,0 +1,77 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../worker/index.js';
+import vm from 'node:vm';
+const origin='https://croissant.example';
+const endpoint='https://script.google.com/macros/s/test-deployment/exec';
+function req(body,headers={}){return new Request(origin+'/api/log',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin,'oai-authenticated-user-id':'mock-owner',...headers},body:JSON.stringify(body)})}
+test('app routes, manifest, script syntax and icons',async()=>{
+ const html=await worker.fetch(new Request(origin));assert.equal(html.status,200);
+ const source=await html.text();for(const action of ['am_preshot','am_insulin','pm_preshot','pm_insulin','mid_cycle','remarks'])assert.ok(source.includes(action));
+ const app=await worker.fetch(new Request(origin+'/app.js'));new vm.Script(await app.text());
+ const m=await (await worker.fetch(new Request(origin+'/manifest.webmanifest'))).json();assert.equal(m.display,'standalone');
+ for(const icon of m.icons){const r=await worker.fetch(new Request(origin+icon.src));assert.equal(r.headers.get('Content-Type'),'image/png');const b=new Uint8Array(await r.arrayBuffer());assert.equal(b[0],137)}
+});
+test('API rejects unauthenticated requests, bad origins, arbitrary destinations and invalid actions',async()=>{
+ const body={endpoint,token:'mock',action:'am_insulin',value:2.25};
+ for(const request of [req(body,{'oai-authenticated-user-id':''}),req(body,{Origin:'https://evil.example'}),req({...body,endpoint:'https://example.com'}),req({...body,action:'invalid'}),req({...body,value:-2})])assert.ok((await worker.fetch(request)).status>=400);
+});
+test('proxy posts the exact logger contract; redirect is a GET without token; preserves duplicate refusal',async()=>{
+ const original=globalThis.fetch;const calls=[];
+ globalThis.fetch=async (url,opts)=>{calls.push([url,opts]);return calls.length===1?new Response(null,{status:302,headers:{Location:'https://script.googleusercontent.com/macros/echo?key=mock'}}):Response.json({success:false,message:'Already recorded',already_recorded:true})};
+ try{
+ const response=await worker.fetch(req({endpoint,token:'mock',action:'pm_insulin',value:2.25}));assert.equal(response.status,200);
+ assert.deepEqual(JSON.parse(calls[0][1].body),{token:'mock',action:'pm_insulin',value:2.25});assert.equal(calls[1][1].method,'GET');assert.equal(calls[1][1].body,undefined);
+ assert.deepEqual(await response.json(),{success:false,message:'Already recorded',already_recorded:true});
+ }finally{globalThis.fetch=original}
+});
+const preview={success:true,message:'Save to AM plus 6?',measured_at:'2026-12-29T21:00:00.000Z',confirmation:'a'.repeat(43)+'='};
+const base={endpoint,token:'mock'};
+test('mid-cycle preview and commit forward only expected fields and preserve confirmation',async()=>{
+ const original=globalThis.fetch,calls=[];
+ globalThis.fetch=async (_url,opts)=>{calls.push(JSON.parse(opts.body));return Response.json(calls.length===1?preview:{success:true,message:'Saved.'})};
+ try{
+  const result=await (await worker.fetch(req({...base,action:'mid_cycle',value:269,stage:'preview',confirmation:'do-not-forward'}))).json();
+  assert.equal(result.measured_at,preview.measured_at);assert.equal(result.confirmation,preview.confirmation);
+  const saved=await (await worker.fetch(req({...base,action:'mid_cycle',value:269,stage:'commit',measured_at:result.measured_at,confirmation:result.confirmation}))).json();
+  assert.equal(saved.success,true);
+  assert.deepEqual(calls,[{token:'mock',action:'mid_cycle',value:269,stage:'preview'},{token:'mock',action:'mid_cycle',value:269,stage:'commit',measured_at:preview.measured_at,confirmation:preview.confirmation}]);
+ }finally{globalThis.fetch=original}
+});
+test('mid-cycle rejects missing stage, malformed confirmation and decimal reading',async()=>{
+ for(const fields of [{value:269},{value:269,stage:'commit'},{value:269,stage:'commit',measured_at:preview.measured_at,confirmation:'bad'},{value:269.5,stage:'preview'}]){
+  assert.equal((await worker.fetch(req({...base,action:'mid_cycle',...fields}))).status,400);
+ }
+});
+test('mid-cycle invalid preview fails closed; backend refusal is preserved',async()=>{
+ const original=globalThis.fetch;
+ try{
+  globalThis.fetch=async()=>Response.json({success:true,message:'Missing signature'});
+  assert.equal((await worker.fetch(req({...base,action:'mid_cycle',value:269,stage:'preview'}))).status,502);
+  globalThis.fetch=async()=>Response.json({success:false,message:'Already recorded',already_recorded:true});
+  const r=await (await worker.fetch(req({...base,action:'mid_cycle',value:269,stage:'preview'}))).json();
+  assert.deepEqual(r,{success:false,message:'Already recorded',already_recorded:true});
+ }finally{globalThis.fetch=original}
+});
+test('remarks accepts text only, preserves multiline content, and forwards no unrelated properties',async()=>{
+ const original=globalThis.fetch,calls=[];
+ globalThis.fetch=async (_url,opts)=>{calls.push(JSON.parse(opts.body));return Response.json({success:true,message:'Remark saved for today.'})};
+ try{
+  for(const value of ['', '  ', 300, 'x'.repeat(2001)])assert.equal((await worker.fetch(req({...base,action:'remarks',value}))).status,400);
+  const r=await (await worker.fetch(req({...base,action:'remarks',request_id:'0123456789abcdef',value:'  Ate breakfast.\nMedication given.  ',stage:'commit'}))).json();
+  assert.equal(r.success,true);assert.deepEqual(calls,[{token:'mock',action:'remarks',request_id:'0123456789abcdef',value:'Ate breakfast.\nMedication given.'}]);
+ }finally{globalThis.fetch=original}
+});
+test('clears legacy storage and never persists new credentials',async()=>{
+ const js=await (await worker.fetch(new Request(origin+'/app.js'))).text();
+ assert.match(js,/localStorage.removeItem/);assert.doesNotMatch(js,/localStorage\.(getItem|setItem)/);
+});
+test('today forwards only cycle data',async()=>{
+ const old=globalThis.fetch;
+ try{
+ const cycle={glucose:'101',dose:'',time:'',readings:Array(11).fill(''),secret:'ignored'};
+ globalThis.fetch=async()=>Response.json({success:true,message:'ok',date:'2026-12-29',cycles:{am:cycle,pm:cycle}});
+ const response=await worker.fetch(req({...base,action:'today'}));
+ const data=await response.json();assert.equal(data.cycles.am.glucose,'101');assert.equal(data.cycles.pm.secret,undefined);
+ }finally{globalThis.fetch=old}
+});
