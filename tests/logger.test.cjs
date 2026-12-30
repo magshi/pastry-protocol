@@ -51,7 +51,7 @@ test('skip and occupied-dose descriptions are clear',()=>{
   assert.equal(run('describeInsulin("SKIP","")'),'marked as skipped');
   assert.equal(run('describeInsulin("1.25","7:00 AM")'),'1.25 units at 7:00 AM');
 });
-test('overview loads history once and keeps incomplete insulin distinct from missing glucose',()=>{
+test('overview falls back for missing readings and keeps incomplete insulin distinct from missing glucose',()=>{
  const run=context();
  const data=run(`
  let calls=0;
@@ -59,7 +59,7 @@ test('overview loads history once and keeps incomplete insulin distinct from mis
  history=()=>{calls++;const values=Array(31).fill('');values[2]='2';values[30]='private text';return [{values,date:day()}]};
  const output=overview({},new Date());
  ({calls,output})`);
- assert.equal(data.calls,1);
+ assert.equal(data.calls,2);
  assert.equal(data.output.success,true);
  assert.equal(data.output.glucose.success,false);
  assert.match(data.output.insulin.message,/incomplete/);
@@ -164,4 +164,46 @@ test('latest insulin scan preserves skipped cycles and stops at the preceding sh
  events([{values,date:'2027-01-02'},{get values(){throw Error('too far')}}],new Date(),true)`);
  assert.equal(result.length,2);
  assert.ok(result[0].skip && result[1].valid);
+});
+test('dashboard reads seven rows of values and notes and skips the older tab',()=>{
+ const run=context();
+ const r=run(`
+ day=()=> '2026-12-30';
+ cellDay=d=>d;
+ const dates=Array.from({length:31},(_,i)=>['2026-12-'+String(i+1).padStart(2,'0')]);
+ const reads=[],tabs=[];
+ yearSheet=(_,year)=>{tabs.push(year);return {getLastRow:()=>37,getRange:(first,col,count,width)=>{
+  const grid=dates.slice(first-7,first-7+count);
+  return {getValues:()=>grid,getDisplayValues:()=>{
+    if(width===1)return grid;
+    reads.push(['values',first,count]);
+    return grid.map(([date])=>{const v=Array(31).fill('');v[0]=date;v[1]='120';v[2]='1';return v});
+   },getNotes:()=>{reads.push(['notes',first,count]);return grid.map(([date])=>[date])}};
+ }}};
+ const rows=dashboardHistory({},new Date());
+ JSON.stringify({tabs,reads,size:rows.length,note:rows[0].notes[0],date:rows[0].values[0]})`);
+ assert.deepEqual(JSON.parse(r),{tabs:[2026],reads:[['values',30,7],['notes',30,7]],size:7,note:'2026-12-30',date:'2026-12-30'});
+ assert.throws(()=>run('dates[1]=dates[0];dashboardHistory({},new Date())'),/Duplicate date/);
+});
+test('January window reads both years and caps history at the requested dates',()=>{
+ const run=context();
+ const r=run(`
+ day=()=> '2027-01-02';
+ const calls=[];
+ rowsForYear=(_,year,required,notes,window)=>{calls.push([year,notes,window.from,window.to]);return []};
+ history({},new Date(),false,14);
+ JSON.stringify(calls)`);
+ assert.deepEqual(JSON.parse(r),[2027,2026].map(y=>[y,false,'2026-12-20','2027-01-02']));
+});
+test('sparse and skip-only recent records fall back to full history',()=>{
+ for(const [dose,date] of [['SKIP','2027-01-02'],['0','2027-01-02'],['2','2026-12-27']]){
+  const run=context();
+  const r=run(`
+   day=()=> '2027-01-02';
+   const values=Array(31).fill('');values[2]='${dose}';
+   const bg=Array(31).fill('');bg[1]='127';
+   history=(_,now,notes,days)=>days?[{date:day(),values},{date:'${date}',values:bg}]:['full'];
+   dashboardHistory({},new Date())[0]`);
+  assert.equal(r,'full');
+ }
 });

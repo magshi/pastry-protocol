@@ -37,7 +37,7 @@ function admit(props, client, now) {
 // Keep day labels tied to sheet rows. Overnight readings stay with their PM cycle.
 function careWeek(ss, now, daysRequested) {
   const today = day(now);
-  const rows = history(ss,now);
+  const rows = history(ss,now,false,daysRequested===14?14:7);
   const days = [];
   let date = today;
   for (let n=0;n<(daysRequested===14?14:7);n++,date=previousDay(date)) {
@@ -237,33 +237,67 @@ function cellDay(raw, display, sheetZone) {
   }
   return '';
 }
-function rowsForYear(ss, year, required = true, includeNotes = false) {
+function rowsForYear(ss, year, required = true, includeNotes = false, window = null) {
   const sheet = yearSheet(ss, year, required);
   if (!sheet) return [];
   const count = sheet.getLastRow() - FIRST + 1;
   if (count <= 0) return [];
-  const range = sheet.getRange(FIRST, 1, count, 31);
-  // Only dates need native values. All other columns use the displayed text.
-  const raw = sheet.getRange(FIRST, 1, count, 1).getValues();
+  // Scan the date column to preserve duplicate detection even on unsorted tabs.
+  const dates = sheet.getRange(FIRST, 1, count, 1);
+  const raw = dates.getValues();
   const sheetZone = raw.some(r=>r[0] instanceof Date) ? ss.getSpreadsheetTimeZone() : null;
-  const shown = range.getDisplayValues();
+  const labels = window && raw.some(r=>r[0] && !(r[0] instanceof Date)) ? dates.getDisplayValues() : null;
+  const full = window ? null : sheet.getRange(FIRST,1,count,31);
+  const shown = full ? full.getDisplayValues() : null;
+  const seen = new Set(), rows = [];
+  raw.forEach(([value],i)=>{
+    const date = cellDay(value,shown ? shown[i][0] : labels ? labels[i][0] : '',sheetZone);
+    if (!date || !date.startsWith(String(year)+'-')) return;
+    if (seen.has(date)) fail(`Duplicate date ${date} in the ${year} tab.`);
+    seen.add(date);
+    if (!window || (date>=window.from && date<=window.to)) rows.push({sheet,number:FIRST+i,date});
+  });
+  if (!rows.length) return [];
+  const first = full ? FIRST : rows[0].number;
+  const range = full || sheet.getRange(first,1,rows[rows.length-1].number-first+1,31);
+  const values = shown || range.getDisplayValues();
   const notes = includeNotes ? range.getNotes() : null;
-  const seen = new Set();
-  return raw.map((r,i)=>({sheet, number:FIRST+i, date:cellDay(r[0],shown[i][0],sheetZone), values:shown[i], notes:notes ? notes[i] : null}))
-    .filter(r=>r.date && r.date.startsWith(String(year)+'-')).map(r=>{
-      if (seen.has(r.date)) fail(`Duplicate date ${r.date} in the ${year} tab.`);
-      seen.add(r.date); return r;
-    });
+  return rows.map(row=>{
+    const i = row.number-first;
+    return {...row,values:values[i],notes:notes ? notes[i] : null};
+  });
 }
 function findRow(ss, date) {
   const row = rowsForYear(ss, date.slice(0,4)).find(r=>r.date===date);
   if (!row) fail(`No row for ${date}. Nothing saved.`);
   return row;
 }
-function history(ss, now, includeNotes = false) {
+function history(ss, now, includeNotes = false, days = 0) {
   const today = day(now), year = Number(today.slice(0,4));
-  return [...rowsForYear(ss, year, false, includeNotes), ...rowsForYear(ss, year-1, false, includeNotes)]
-    .filter(r=>r.date <= today).sort((a,b)=>b.date.localeCompare(a.date));
+  let from=today;
+  for(let i=1;i<days;i++) from=previousDay(from);
+  const window=days ? {from,to:today} : null;
+  const rows=rowsForYear(ss,year,false,includeNotes,window);
+  if (!window || Number(from.slice(0,4))<year) {
+    rows.push(...rowsForYear(ss,year-1,false,includeNotes,window));
+  }
+  return rows.filter(r=>r.date <= today).sort((a,b)=>b.date.localeCompare(a.date));
+}
+function dashboardHistory(ss,now) {
+  const rows=history(ss,now,true,7);
+  const today=day(now);
+  if (!rows.some(r=>r.date===today)) return rows;
+  // Reserve two dates for overnight glucose ordering. Skips need earlier
+  // shot context, so use full history if the window contains only skips.
+  let threshold=today;
+  for(let i=0;i<4;i++) threshold=previousDay(threshold);
+  const enoughGlucose=rows.some(r=>r.date>=threshold &&
+    Object.values(CYCLES).some(c=>r.values[c.bg-1].trim() || r.values.slice(c.time,c.time+11).some(v=>v.trim())));
+  const enoughInsulin=rows.some(r=>Object.values(CYCLES).some(c=>{
+    const dose=r.values[c.dose-1].trim();
+    return dose && !/^skip$/i.test(dose) && Number(dose)>0;
+  }));
+  return enoughGlucose && enoughInsulin ? rows : history(ss,now,true);
 }
 // Preserve existing notes. Metadata binds a timestamp to the date, column and
 // value so an obviously changed or moved entry does not reuse the old timestamp.
@@ -354,7 +388,7 @@ function lastGlucose(ss, now) {
 }
 // Share a single sheet snapshot across all three dashboard sections.
 function overview(ss, now) {
-  const rows = history(ss,now,true);
+  const rows = dashboardHistory(ss,now);
   const date = day(now);
   const row = rows.find(r=>r.date===date);
   if (!row) fail(`No row for ${date}. Check the annual tab.`);
