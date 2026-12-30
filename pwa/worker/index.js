@@ -182,7 +182,10 @@ async function refreshInside(){
  showCycles(old?.today||null);
  $("today").textContent="Checking today’s entries…";
  const read=async action=>{try{return await request(action)}catch{return {success:false,message:"Could not reach the sheet."}}};
- const r=await read("today"),g=await read("last_glucose"),i=await read("last_insulin");
+ const r=await read("today");
+ // Older scripts and missing annual rows can still supply individual summaries.
+ const g=r.glucose||await read("last_glucose");
+ const i=r.insulin||await read("last_insulin");
  const fresh=day===clockDay();
  const today=fresh&&r.success&&r.date===day&&["am","pm"].every(k=>Array.isArray(r.cycles?.[k]?.readings));
  const snapshot={day,scope,at:start};
@@ -313,6 +316,7 @@ async function proxy(request,env){
     if(typeof p.value!=="string"||!p.value.trim()||p.value.trim().length>2000)return err("Remark must contain 1 to 2000 characters.");
   }else if(writes.has(p.action)&&(!Number.isFinite(p.value)||p.value<=0||((p.action.endsWith("preshot")||p.action==="mid_cycle")&&!Number.isInteger(p.value))))return err("Invalid reading or dose.");
   const payload={token:p.token,action:p.action,...(writes.has(p.action)?{value:p.action==="remarks"?p.value.trim():p.value}:{})};
+  if(p.action==="today")payload.summary=true;
   if(p.action==="remarks"){
     if(typeof p.request_id!=="string"||!/^[a-zA-Z0-9_-]{16,80}$/.test(p.request_id))return err("Missing remark ID.");
     payload.request_id=p.request_id;
@@ -346,9 +350,19 @@ async function proxy(request,env){
     }
     if(p.action==="today"&&r.success){
       result.date=r.date;result.cycles={};
+      for(const field of ["glucose","insulin"]){
+        const summary=r[field];
+        if(typeof summary?.success==="boolean"&&typeof summary.message==="string"){
+          result[field]={success:summary.success,message:summary.message.slice(0,2000)};
+        }
+      }
       for(const k of ["am","pm"]){
         const {glucose,dose,time,readings}=r.cycles[k];
-        result.cycles[k]={glucose,dose,time,readings:readings.slice(0,11)};
+        if(!Array.isArray(readings)||readings.length!==11||
+           ![glucose,dose,time,...readings].every(v=>typeof v==="string")){
+          return err("Incomplete sheet response. Check the sheet.",502);
+        }
+        result.cycles[k]={glucose,dose,time,readings};
       }
     }
     return json(result);

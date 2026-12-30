@@ -31,14 +31,14 @@ function admit(props, client, now) {
   props.setProperty(key, minute + ':' + (used+1));
   return true;
 }
-function todayStatus(row) {
+function todayStatus(row, summary = {}) {
   const cycles = {};
   for (const [key,c] of Object.entries(CYCLES)) {
     const v = row.values;
     cycles[key] = {glucose:v[c.bg-1],dose:v[c.dose-1],time:v[c.time-1],
       readings:v.slice(c.time,c.time+11)};
   }
-  return reply(true,'Current sheet entries.',{date:row.date,cycles});
+  return reply(true,'Current sheet entries.',{date:row.date,cycles,...summary});
 }
 function doPost(e) {
   let client='', action='', result;
@@ -76,6 +76,7 @@ function handleRequest(e, audit) {
     if (action === 'last_insulin') return lastInsulin(ss, now);
     if (action === 'last_glucose') return lastGlucose(ss, now);
     if (action === 'mid_cycle') return midCycle(ss, now, p, secret);
+    if (action === 'today' && p.summary === true) return overview(ss, now);
     if (action === 'today') return todayStatus(findRow(ss,today));
     if (action === 'remarks') return appendRemark(findRow(ss,today),p.value,now,p.request_id);
     if (!['am_preshot','pm_preshot','am_insulin','pm_insulin','am_skip','pm_skip'].includes(action)) fail('Unknown action.');
@@ -199,7 +200,7 @@ function rowsForYear(ss, year, required = true, includeNotes = false) {
   const notes = includeNotes ? range.getNotes() : null;
   const seen = new Set();
   return raw.map((r,i)=>({sheet, number:FIRST+i, date:cellDay(r[0],shown[i][0],ss), values:shown[i], notes:notes ? notes[i] : null}))
-    .filter(r=>r.date).map(r=>{
+    .filter(r=>r.date && r.date.startsWith(String(year)+'-')).map(r=>{
       if (seen.has(r.date)) fail(`Duplicate date ${r.date} in the ${year} tab.`);
       seen.add(r.date); return r;
     });
@@ -290,20 +291,40 @@ function events(rows, now) {
   }
   return result;
 }
+function resultData(success,message) { return {success,message}; }
 function lastInsulin(ss, now) {
-  const list = events(history(ss,now),now);
-  const latest = list[0];
-  if (!latest) return reply(false,'No insulin entries found in this year or last year.');
-  const label = `${cycleName(latest.cycle).toLowerCase()} cycle ${dateLabel(latest.row.date,now)}`;
-  if ((!latest.skip && !latest.valid) || (latest.skip && latest.clock)) return reply(false, `Latest insulin entry is incomplete or inconsistent: ${label}, ${describeInsulin(latest.dose,latest.clock)}. Check the sheet.`);
-  if (!latest.skip) return reply(true, `Last recorded insulin was ${latest.dose} units at ${latest.clock} ${dateLabel(latest.row.date,now)}.${ageWarning(latest.time,now)}`);
-  const earlier = list.find(x=>!x.skip || x.clock);
-  const prior = earlier && earlier.valid ? ` Previous recorded shot: ${earlier.dose} units at ${earlier.clock} ${dateLabel(earlier.row.date,now)}.${ageWarning(earlier.time,now)}` : ' Previous shot could not be verified.';
-  return reply(true, `Latest insulin entry: ${label} was skipped.${prior}`);
+  const result = insulinSummary(history(ss,now),now);
+  return reply(result.success,result.message);
 }
 function lastGlucose(ss, now) {
+  const result = glucoseSummary(history(ss,now,true),now);
+  return reply(result.success,result.message);
+}
+// Share a single sheet snapshot across all three dashboard sections.
+function overview(ss, now) {
+  const rows = history(ss,now,true);
+  const date = day(now);
+  const row = rows.find(r=>r.date===date);
+  if (!row) fail(`No row for ${date}. Check the annual tab.`);
+  return todayStatus(row, {
+    glucose: glucoseSummary(rows, now),
+    insulin: insulinSummary(rows, now)
+  });
+}
+function insulinSummary(rows, now) {
+  const list = events(rows,now);
+  const latest = list[0];
+  if (!latest) return resultData(false,'No insulin entries found in this year or last year.');
+  const label = `${cycleName(latest.cycle).toLowerCase()} cycle ${dateLabel(latest.row.date,now)}`;
+  if ((!latest.skip && !latest.valid) || (latest.skip && latest.clock)) return resultData(false, `Latest insulin entry is incomplete or inconsistent: ${label}, ${describeInsulin(latest.dose,latest.clock)}. Check the sheet.`);
+  if (!latest.skip) return resultData(true, `Last recorded insulin was ${latest.dose} units at ${latest.clock} ${dateLabel(latest.row.date,now)}.${ageWarning(latest.time,now)}`);
+  const earlier = list.find(x=>!x.skip || x.clock);
+  const prior = earlier && earlier.valid ? ` Previous recorded shot: ${earlier.dose} units at ${earlier.clock} ${dateLabel(earlier.row.date,now)}.${ageWarning(earlier.time,now)}` : ' Previous shot could not be verified.';
+  return resultData(true, `Latest insulin entry: ${label} was skipped.${prior}`);
+}
+function glucoseSummary(rows, now) {
   const items=[];
-  for (const row of history(ss,now,true)) {
+  for (const row of rows) {
     for (const cycle of ['am','pm']) {
       const c=CYCLES[cycle], label=cycle.toUpperCase();
       const shot=shotTime(row.date,row.values[c.time-1]);
@@ -326,8 +347,8 @@ function lastGlucose(ss, now) {
   }
   items.sort((a,b)=>b.order-a.order || b.estimate-a.estimate);
   const x=items[0];
-  if (!x) return reply(false,'No glucose entries found.');
-  return reply(true, glucoseMessage(x,now));
+  if (!x) return resultData(false,'No glucose entries found.');
+  return resultData(true, glucoseMessage(x,now));
 }
 function glucoseMessage(x, now) {
   const time = x.at || (x.canEstimate && x.estimate <= now.getTime() ? new Date(x.estimate) : null);

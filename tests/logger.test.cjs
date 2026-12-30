@@ -51,3 +51,26 @@ test('skip and occupied-dose descriptions are clear',()=>{
   assert.equal(run('describeInsulin("SKIP","")'),'marked as skipped');
   assert.equal(run('describeInsulin("1.25","7:00 AM")'),'1.25 units at 7:00 AM');
 });
+test('overview loads history once and keeps incomplete insulin distinct from missing glucose',()=>{
+ const run=context();
+ const data=run(`
+ let calls=0;
+ day=()=> '2027-01-01';
+ history=()=>{calls++;const values=Array(31).fill('');values[2]='2';values[30]='private text';return [{values,date:day()}]};
+ const output=overview({},new Date());
+ ({calls,output})`);
+ assert.equal(data.calls,1);
+ assert.equal(data.output.success,true);
+ assert.equal(data.output.glucose.success,false);
+ assert.match(data.output.insulin.message,/incomplete/);
+ assert.ok(!JSON.stringify(data).includes('private text'));
+ assert.throws(()=>run('history=()=>[];overview({},new Date())'),/annual tab/);
+});
+test('ignore adjacent-year padding and refuse duplicate dates',()=>{
+ const run=context();
+ run(`const dates=['2027-01-01','2026-01-01'];
+ yearSheet=()=>({getLastRow:()=>8,getRange:()=>({getValues:()=>dates.map(d=>[d]),getDisplayValues:()=>dates.map(d=>[d])})});
+ cellDay=d=>d;`);
+ assert.equal(run('rowsForYear({},2027).length'),1);
+ assert.throws(()=>run('dates[1]=dates[0];rowsForYear({},2027)'),/Duplicate date/);
+});
