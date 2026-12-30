@@ -1,4 +1,6 @@
-# Croissant — Feline Diabetes Care Manager
+# Pastry Protocol
+
+*Critical care infrastructure for one very important cat.*
 
 Use Siri or the private iPhone web app to log Croissant’s care. Both clients use the same Google Apps Script and annual Google Sheet. The sheet holds the records.
 
