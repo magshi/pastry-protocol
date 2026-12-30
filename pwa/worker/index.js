@@ -139,12 +139,20 @@ async function restore(){
  if(config)refresh()
 }
 function setBusy(on){busy=on;document.body?.classList.toggle("syncing",on);document.querySelectorAll("button").forEach(b=>{if(b.id!=="settingsBtn"&&b.id!=="done"&&!b.closest("#confirm,#midConfirm"))b.disabled=on})}
-async function request(action,value,cfg=config,extra={}){
+async function request(action,value,cfg=config,extra={},deadline=Infinity){
  if(!cfg)throw Error("Sheet connection unavailable.");
  if(!navigator.onLine)throw Error("Offline. Nothing was sent.");
  const reading=["connection_status","today","last_glucose","last_insulin","care_week"].includes(action);
  const controller=new AbortController();
- const timer=setTimeout(()=>controller.abort(),reading?12000:45000);
+ const remaining=Math.min(reading?12000:45000,deadline-Date.now());
+ const timeout=reading?"The connection timed out. Try refreshing.":"Timed out. The result is unknown. Verify before retrying.";
+ if(remaining<=0)throw Error(timeout);
+ let timer;
+ const limit=new Promise((_,reject)=>{
+  timer=setTimeout(()=>{reject(Error(timeout));controller.abort()},remaining);
+ });
+ try{return await Promise.race([limit,send()])}finally{clearTimeout(timer)}
+ async function send(){
  try{
   const response=await fetch("/api/log",{
    method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",
@@ -159,7 +167,8 @@ async function request(action,value,cfg=config,extra={}){
   if(controller.signal.aborted)throw Error(reading?"The connection timed out. Reload to try again.":"Timed out. The result is unknown. Verify before retrying.");
   if(e instanceof SyntaxError)throw Error("Could not verify the response. Reopen the app and sign in again.");
   throw e;
- }finally{clearTimeout(timer)}
+ }
+ }
 }
 function toggleForm(dialog,f){
   if(busy)return;
@@ -419,6 +428,16 @@ async function refresh(){
  try{await refreshInside()}finally{setBusy(false)}
 }
 async function refreshInside(){
+ try{await updateDashboard()}catch{
+  invalidate();
+  showCycles(null,"stale");
+  $("today").textContent="Unverified";
+  $("setupStatus").textContent="Couldn’t display the dashboard. Try refreshing.";
+  $("notice").textContent="Couldn’t verify today’s entries. Check the sheet before logging.";
+  $("retryActions").hidden=false;
+ }
+}
+async function updateDashboard(){
  clearWeek();
  $("setupStatus").textContent="Checking the sheet…";
  const day=clockDay(), start=Date.now(), old=cached();
@@ -430,11 +449,12 @@ async function refreshInside(){
  for(const id of ids)paint(id,old?.[id]||"…");
  showCycles(old?.today||null);
  $("today").textContent="Checking today’s entries…";
- const read=async action=>{try{return await request(action)}catch(e){return {success:false,unreachable:true,message:e.message||"Could not reach the sheet."}}};
+ const read=async action=>{try{return await request(action,undefined,true,{},start+12000)}catch(e){return {success:false,unreachable:true,message:e.message||"Could not reach the sheet."}}};
  const r=await read("today");
  // Older scripts and missing annual rows can still supply individual summaries.
- const g=r.unreachable?r:r.glucose||await read("last_glucose");
- const i=r.unreachable?r:r.insulin||await read("last_insulin");
+ const fallback=r.success||/^Unknown action[.]?$|^No row for |^No tab named /i.test(r.message);
+ const g=fallback?(r.glucose||await read("last_glucose")):r;
+ const i=fallback?(r.insulin||(g.unreachable?g:await read("last_insulin"))):r;
  const fresh=day===clockDay();
  const today=fresh&&r.success&&r.date===day&&["am","pm"].every(k=>Array.isArray(r.cycles?.[k]?.readings));
  const snapshot={day,scope,at:start};
@@ -458,10 +478,13 @@ async function refreshInside(){
  if(scope&&fresh&&(today||g.success||i.success)){
   try{sessionStorage.setItem(snapshotKey,JSON.stringify(snapshot))}catch{}
  }
- if($("week").open)loadWeek();
+ if($("week").open){
+  if(r.success&&!g.unreachable&&!i.unreachable)loadWeek();
+  else $("weekState").textContent="History paused. Refresh to try again.";
+ }
  const complete=!!(today&&g.success&&i.success);
  $("retryActions").hidden=complete;
- $("setupStatus").textContent=complete?"Connected":r.unreachable?r.message:"Some entries couldn’t be verified. Check the sheet.";
+ $("setupStatus").textContent=complete?"Connected":([r,g,i].find(x=>x.unreachable)?.message||(!r.success?r.message:"Some entries couldn’t be verified. Check the sheet."));
  if(complete)$("lastSync").textContent="Last successful sync · "+new Date().toLocaleString("en-US",{timeZone:"America/Los_Angeles",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+" PT";
  notice.textContent=!today?(fresh&&old?.today?"Saved view · "+stamp+" PT. ":"")+"Couldn’t verify today’s entries. Check the sheet before logging.":!g.success||!i.success?"Some records couldn’t be verified. Check the sheet.":"";
 }
