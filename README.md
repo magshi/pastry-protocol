@@ -8,24 +8,33 @@ Use Siri or the private iPhone web app to log Croissant’s care. Both clients u
 
 ## Supported spreadsheet
 
-Annual tabs named by year (for example, 2026), headers in row 6, dates starting in row 7. Columns A–AE: Date, AMPS, Units, Time, +1 through +11, PMPS, Units, Time, +1 through +11, Weight (lbs), Remarks. Glucose is in mg/dL. Dates must already exist; the script does not create rows. Use the US-style AM/PM time format.
+Name each annual tab by year (for example, `2026`). Use row 6 for headers and start dates in row 7. Columns A–AE follow this order — Date, AMPS, Units, Time, +1 through +11, PMPS, Units, Time, +1 through +11, Weight (lbs), Remarks. Glucose is in mg/dL. Each date needs an existing row. Use the US-style AM/PM time format.
 
 ## Install
 
 1. Create a standalone project at https://script.google.com/ using your own Google account with editor access to the sheet.
-2. Copy Code.gs into the editor. In Project Settings, add script properties SPREADSHEET_ID (the ID between /d/ and /edit in your sheet URL) and TIMEZONE (an IANA timezone, e.g. America/Los_Angeles). The default timezone is Pacific; set the sheet and project timezone to match.
-3. Generate separate SIRI_TOKEN and PWA_TOKEN locally with openssl rand -hex 32 twice. Set the server copies in Script Properties. Give each client only its own token. Authorize access when prompted.
-4. Deploy > New deployment > Web app. Execute as Me; access Anyone. The endpoint is publicly reachable, but every API action requires the private token. Do not publish the token or deployment URL.
+2. Copy Code.gs into the editor. In Project Settings, add script properties SPREADSHEET_ID (the ID between /d/ and /edit in your sheet URL) and TIMEZONE (an IANA timezone, e.g. America/Los_Angeles). The default is Pacific time. Set the spreadsheet and project time zones to match. The app uses Pacific dates.
+3. Run `openssl rand -hex 32` twice locally to generate separate `SIRI_TOKEN` and `PWA_TOKEN` values. Set the server copies in Script Properties. Give each client only its own token. Authorize access when prompted.
+4. Deploy > New deployment > Web app. Choose **Execute as me** and **Anyone** for access. The endpoint is publicly reachable, but every API action requires the private token. Do not publish the token or deployment URL.
 5. Copy the /exec URL. Keep the spreadsheet private or restricted to your intended collaborators.
-
 
 ## Connect the private app
 
-Open the private Site in Safari, sign in and choose Share → Add to Home Screen. Settings shows connection health, the last eight deployment ID characters and the last successful refresh since launch. Refresh reads the sheet. Credentials cannot be entered or removed in the browser.
+Open the private Site in Safari, sign in and choose Share → Add to Home Screen. The Settings panel shows connection health, the last eight deployment ID characters and the last successful refresh since launch. Refresh reads the sheet. Credentials cannot be entered or removed in the browser.
 
 Keep the Site owner-only. Existing users retain their encrypted R2 connection. Preserve BUCKET and CONNECTION_KEY across releases. For a fresh installation or to replace the saved connection, set all three private runtime values together: PWA_OWNER_ID (the authenticated Sites user ID), PWA_EXEC_URL (the existing Apps Script web app URL) and PWA_TOKEN (matching the Script Property). This override only serves that identity. Removing all three restores the prior encrypted connection if it exists. Revoke obsolete tokens in Apps Script.
 
-The dashboard displays the latest records and today's AM/PM entries. A checkmark describes sheet data only. Open **Today’s entries** for the daily record and **Settings** for sync status and refresh. Tap an empty field to open its entry form. Log shots immediately after giving them. No offline queue.
+The dashboard displays the latest records and today's AM/PM entries. A checkmark describes sheet data only. Open **Today’s entries** for the daily record and **Settings** for sync status and refresh. Tap an empty field to open its entry form. Log shots immediately after giving them. The app never queues offline writes.
+
+### Saved dashboard
+
+After verifying the connection, the app can show the last saved summary and AM/PM values from the same Pacific calendar day while it checks the sheet. The timestamp shows when the last refresh started. Insulin and pre-shot entry buttons stay unavailable until today's row is verified. The first load on a device still needs a sheet read. The script normally reads seven days of values and notes and falls back to full history when necessary.
+
+The browser stores this summary in local storage across sessions. Use **Settings → Clear saved dashboard** on a shared device. A successful refresh saves a new copy. Credentials, remarks and chart history stay out of this cache.
+
+### Lantus vial age
+
+Put `NEW LANTUS VIAL OPENED` in column B on a separate banner row. Column A of the row immediately below must contain the opening date. Keep the dated rows intact. After a fresh sync, the app shows the latest matching opening date and elapsed calendar days under **Add a remark**. It checks the current and previous annual tabs. It ignores ordinary remarks and future dates. On the opening day it shows **Opened today**. This is a date tracker only.
 
 ## Shortcuts
 
@@ -44,8 +53,7 @@ Create a shortcut with Get Contents of URL (POST, JSON body), Get Dictionary Val
 | Skip AM Insulin | am_skip | none |
 | Skip PM Insulin | pm_skip | none |
 
-For insulin, save the numeric input as a Dose variable, ask for verbal confirmation of that exact dose, and only send the request if the answer is Yes. Log immediately AFTER administration; current time is recorded, not the actual injection time if entered later. Do not use fake doses in a live sheet. Read-only commands need no value field.
-
+For insulin, save the numeric input as a Dose variable, ask for verbal confirmation of that exact dose, and only send the request if the answer is Yes. Log immediately after administration. The script records the time of entry. Do not use fake doses in a live sheet. Read-only and skip commands omit `value`. Skip commands write a record.
 
 ### Add Remark
 
@@ -55,34 +63,38 @@ Create a shortcut named `Add Remark` (or `Croissant Remark`). Ask for Input with
 
 Ask for the glucose number, then POST token, action=mid_cycle, stage=preview and value. If success is true, speak the returned message and ask for explicit verbal confirmation. On Yes, POST the same token, action and value, stage=commit, and the measured_at and confirmation fields from the preview response. Speak the returned message. Otherwise cancel without a write. Confirmations expire after five minutes. The closest +1 through +11 bucket is selected from the last recorded shot, including overnight cycles; the exact logging timestamp is stored in a note.
 
-## API and limitations\n\nPOST JSON to /exec with token and action. The table above covers routine commands. The other actions are remarks (text value and optional request_id), mid_cycle (two stages above) and today (read-only, no value). The PWA sends a UUID for remarks and reuses it on an unchanged retry within the same session.
+## API and limitations
 
-Responses are JSON containing success and message; duplicate requests may also contain already_recorded. The script rejects occupied cells and inconsistent shot records. Read-back times for historical glucose entries are estimates, or unknown when no valid time is available. Manual edits and separate script deployments are not protected by this project's lock. A missing or stale record is not proof that a shot was skipped. Check the sheet if a network request fails.
+POST JSON to `/exec` with `token` and `action`. The table above covers routine commands. The other actions are remarks (text value and optional request_id), mid_cycle (two stages above) and today (read-only, no value). The PWA sends a UUID for remarks and reuses it when retrying an unchanged, unconfirmed remark on the same page. Reloading clears the pending ID.
+
+Responses contain `success` and `message`. Duplicate requests may also contain `already_recorded`. The script rejects overwriting occupied glucose and insulin fields. Remarks append to existing text. Check `success` even when the HTTP status is 200. Read-back times for historical glucose entries are estimates, or unknown when no valid time is available. The script lock protects writes within this Apps Script project. Reads release it after rate limiting. Manual edits and other script projects can still change the sheet. A missing or stale record is not proof that a shot was skipped. Check the sheet if a network request fails.
 
 ## Updating an existing installation
 
 Set SPREADSHEET_ID and TIMEZONE in your existing project's script properties before replacing the code. Keep legacy API_TOKEN only during migration. Delete it after testing both replacements. Save, then Deploy > Manage deployments > Edit > New version > Deploy. This preserves the URL and shortcut payloads. GitHub changes do not deploy automatically.
 
-
 ## Security rollout
+
 To rotate one credential, replace its Script Property, update that client and verify last_glucose. Update every shortcut that embeds the Siri token. A revoked credential stops working immediately.
 Check project editors, old active deployments and sheet sharing (including inherited access and Publish to web). Restrict access with the owner. If moving to a dedicated account, grant it editor access only to the intended sheet and update both clients to its new deployment URL.
 Set unique random SIRI_TOKEN and PWA_TOKEN. Test last_glucose separately with each, then delete API_TOKEN. Old clients using that value will stop working. Retire unused deployments, which may still execute older code. Do not paste credentials in URLs, Git, logs or chat.
-Authenticated requests have a 60/minute fixed window per slot. This cannot prevent unauthenticated quota exhaustion. Logs include authorized client label, allowlisted action and success only. PWA cannot mark skips. Both clients can read today (date, cycles.am and cycles.pm with display strings glucose, dose, time, readings +1 to +11). Blank entries do not establish that a shot was missed.
-For remarks generate a fresh UUID as request_id per new note and reuse on retries. Latest 50 IDs are reserved before writing under the script lock. An interrupted save can leave a reservation without a note. Verify in Sheets before creating a new request. Legacy requests without IDs have no replay protection.
+Authenticated requests have a 60/minute fixed window per slot. This cannot prevent unauthenticated quota exhaustion. The script’s audit log includes the client label, action, success, processing stage and elapsed milliseconds. The PWA cannot mark skips. Both clients can read `today` (date, cycles.am and cycles.pm with display strings glucose, dose, time, readings +1 to +11). Blank entries do not establish that a shot was missed.
+For remarks, generate a fresh UUID as request_id per new note and reuse on retries. The last 50 IDs are reserved before writing under the script lock. An interrupted save can leave a reservation without a note. Verify in Sheets before creating a new request. Legacy requests without IDs have no replay protection.
 
 ## Troubleshooting
 
-- **Unauthorized** — check that the client token matches its Script Property and that /exec points to the updated deployment.
+- **HTTP 401 on `/api/log`** — reopen the private app and sign in with the owner account. A 401 on `manifest.webmanifest` is a separate request.
+- **Unauthorized request in the JSON response** — check the client token against its Script Property and verify the active `/exec` URL.
+- **Sheet busy or refresh timed out** — wait a moment, then refresh. Dashboard summary reads share a 12-second deadline. Check the latest Apps Script execution for the stage and elapsed time. A browser timeout can leave the server running.
 - **Unknown action or missing daily entries** — verify the live script version, year tab, headers, date row and timezone. Do not assume a blank field means no dose was given.
 - **Timeout or duplicate** — inspect the sheet before retrying. For an expired mid-cycle confirmation start a new preview.
 - **Storage unavailable** — verify the BUCKET binding and original CONNECTION_KEY. If the key was lost, configure the runtime override above.
 
 ## Source and releases
 
-Use this repository as the source of truth. The PWA directory is introduced by PR #6. GitHub merges do not publish either service. The following workflow is manual.
+Use this repository as the source of truth. GitHub merges do not publish either service. The following workflow is manual.
 
-1. Make changes on a GitHub branch. Run npm test at the root with Node 22+ and node --test pwa/tests/*.mjs for the app. Use mocks or a test sheet. Review and merge.
+1. Make changes on a GitHub branch. Run `npm run verify` at the root with Node.js 22 or newer to check for secrets, test both clients and validate the isolated build. Use mocks or a test sheet. Review and merge.
 2. Deploy only Code.gs to Apps Script using the update steps above. Keep the PWA outside the Apps Script upload.
 3. For Sites, copy the reviewed pwa/worker, pwa/scripts, pwa/tests and pwa/package.json into the private Sites checkout. Preserve its tracked .openai/hosting.json and host secrets. For a new checkout use pwa/.openai/hosting.example.json as a template. Configure R2 as BUCKET and a secret CONNECTION_KEY generated once with openssl rand -hex 32.
 4. From the Sites checkout run npm run build and npm run validate. From the clean reviewed GitHub checkout verify each copied directory with diff -ru pwa/worker "$SITE/worker" (repeat for scripts and tests) and cmp pwa/package.json "$SITE/package.json", where SITE is the absolute Sites checkout path. Stop on differences. Publish through Sites with owner-only access.
@@ -102,4 +114,4 @@ Use Node.js 22+ and [enable the Apps Script API](https://script.google.com/home/
 
 Open **Glucose history** and choose 7 or 14 days. Tap a date on the chart to see both pre-shot values. The private PWA-only `care_week` action defaults to seven days. If the app falls back to seven days, deploy the updated `Code.gs` as a new version of your existing Apps Script deployment. Dots and squares show recorded morning and evening pre-shot glucose by sheet date. Missing readings leave gaps. Daily rows include insulin entries and mid-cycle readings in cycle order. A dash means the cell is empty. Confirm ambiguous records in the sheet.
 
-Today's remarks appear as plain text in the expanded view. The weekly response stays out of the session cache. Under **Add a remark**, tap a topic to insert an editable label. Enter the details yourself and review them before saving. Medication prompts never create an insulin entry or infer administration.
+Today's remarks appear as plain text in the expanded view. The weekly response stays out of the saved dashboard. Under **Add a remark**, tap a topic to insert an editable label. Enter the details yourself and review them before saving. Medication prompts never create an insulin entry or infer administration.
