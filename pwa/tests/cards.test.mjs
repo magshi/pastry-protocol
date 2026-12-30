@@ -25,3 +25,24 @@ test('estimates, older readings and skipped doses never receive invented ages',(
  assert.equal(ctx.compact('lastInsulin','Latest insulin entry: morning cycle today was skipped.'),null);
  assert.equal(ctx.ageText('1:30 AM',Date.parse('2026-11-01T09:50:00Z')),'');
 });
+test('only confirmed blank fields offer an add button',()=>{
+ const nodes={};
+ const c=vm.createContext({$:id=>nodes[id]??={append(){},setAttribute(){}},
+  document:{querySelector:()=>({})},element:()=>({append(){}})});
+ vm.runInContext(js.slice(js.indexOf('function showCycles'),js.indexOf('function compact')),c);
+ const row={cycles:{am:{glucose:'123',dose:'1.25',time:'7:15 AM'},pm:{glucose:'185',dose:'',time:''}}};
+ const buttons=()=>['am0','am1','pm0','pm1'].filter(id=>!nodes[id].hidden);
+ c.showCycles(null);
+ assert.deepEqual(buttons(),[]);
+ c.showCycles(row,'fresh');
+ assert.deepEqual(buttons(),['pm1']);
+ assert.equal(nodes.am1value.hidden,false);
+ assert.equal(nodes.amtick.textContent,'✓');
+ c.showCycles(row,'stale');
+ assert.deepEqual(buttons(),[]);
+ assert.equal(nodes.amtick.textContent,'');
+ row.cycles.pm.time='7:30 PM';
+ c.showCycles(row,'fresh');
+ assert.deepEqual(buttons(),[]);
+ assert.equal(nodes.pmtick.textContent,'');
+});

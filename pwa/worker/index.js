@@ -8,8 +8,8 @@ const html = `<!doctype html>
 <p id="setupStatus" role="status"></p><p class="small" id="lastSync">No successful sync this session.</p>
 <button type="button" class="secondary" id="syncBtn">Refresh</button></section>
 <section id="log" hidden><section class="panel stats"><div>Last glucose<output id="bgStat">…</output></div><div>Last insulin<output id="doseStat">…</output></div></section><div class="status ok" role="status" id="receipt"></div><div id="sync"><p id="notice" role="status"></p><div id="retryActions" hidden><span id="sheetSlot"></span><button id="retry" type="button">Retry</button></div></div>
-<div class="cycle am"><div class="cycleheader"><span class="cycleicon">☀</span><h3>Morning (AM)</h3></div><form data-action="am_preshot" class="entry"><label for="amBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="amBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="am_insulin" class="entry"><label for="amDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="amDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
-<div class="cycle pm"><div class="cycleheader"><span class="cycleicon">☾</span><h3>Evening (PM)</h3></div><form data-action="pm_preshot" class="entry"><label for="pmBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="pmBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="pm_insulin" class="entry"><label for="pmDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="pmDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
+<div class="cycle am"><div class="cycleheader"><span class="cycleicon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><circle cx="20" cy="20" r="8.4"/><g transform="rotate(0 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(45 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(90 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(135 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(180 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(225 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(270 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(315 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g></svg></span><h3>Morning (AM)</h3></div><form data-action="am_preshot" class="entry"><label for="amBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="amBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="am_insulin" class="entry"><label for="amDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="amDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
+<div class="cycle pm"><div class="cycleheader"><span class="cycleicon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><path d="M20 4.5A15.6 15.6 0 1 0 35.5 23C23 31 10 16 20 4.5Z"/><g fill="currentColor" stroke="none"><path d="M28 4q.5 7 5 7-4.5 0-5 7-.5-7-5-7 4.5 0 5-7M36 13q.3 4 3 4-2.7 0-3 4-.3-4-3-4 2.7 0 3-4"/><circle cx="22" cy="18" r="1"/></g></svg></span><h3>Evening (PM)</h3></div><form data-action="pm_preshot" class="entry"><label for="pmBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="pmBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="pm_insulin" class="entry"><label for="pmDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="pmDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
 <button class="primary" id="openmid">+ Mid-cycle reading</button><section class="panel mid"><div class="cycleheader"><span class="cycleicon">◷</span><h3>Mid-cycle glucose</h3></div><form data-action="mid_cycle" class="entry"><label for="midBg">Glucose reading</label><div class="fieldrow"><div class="field"><input id="midBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Preview</button></div><p class="small hint">Uses the last recorded shot to find the right +hour column.</p><p class="status" role="status"></p></form></section>
 <button id="opennote">✎　Add a remark</button><section class="panel remarks"><h2>Remarks</h2><form data-action="remarks" class="entry"><label for="remark">Add a note</label><div id="topics" aria-label="Remark prompts"><button type="button">Appetite</button><button type="button">Medication</button><button type="button">Stool</button><button type="button">Ketones</button></div><textarea id="remark" rows="3" maxlength="2000" placeholder="Appetite, medication, symptoms…" required></textarea><button class="primary" type="submit">Save remark</button><p class="small hint">Appends a timestamped note to today's remarks.</p><p class="status" role="status"></p></form></section>
 <!--sheet-link--><details id="week" class="panel latest"><summary>Past 7 days</summary><p id="weekState" role="status"></p><div id="weekData"></div></details><details class="panel latest"><summary>Sheet details &amp; refresh</summary><h2>On the sheet today</h2><p id="today" role="status"></p><div class="sectionhead"><h2>Latest records</h2><button class="secondary" id="refresh">Refresh</button></div><p id="lastGlucose">Glucose: not loaded</p><p id="lastInsulin">Insulin: not loaded</p><p class="small">Records may be stale. Check the sheet or your own administration records before making treatment decisions.</p></details>
@@ -43,13 +43,17 @@ h1{font:italic 500 clamp(35px,5vh,46px)/1 Georgia,serif;letter-spacing:-2px;marg
 .panel,.cycle,dialog{background:#4b2039;color:#fff0de;border:0;border-radius:17px;padding:14px 16px;margin-bottom:12px}
 .panel,.cycle{background:linear-gradient(115deg,#542440,#421c34)}
 h3,h2{font:italic 500 25px Georgia,serif;letter-spacing:0}
-.cycleheader{margin-bottom:9px;gap:10px}.cycle .cycleicon{background:none;color:#ffd58b;font:29px/1 Georgia;width:30px;height:28px}
+.cycleheader{margin-bottom:9px;gap:10px}.cycle .cycleicon{background:none;color:#ffd58b;display:grid;place-items:center;width:32px;height:32px}
 .cycleheader b{margin-left:auto;color:#c7db99;font-size:21px}
 .pair,.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pair button,.secondary{border:1px solid #eac593;background:none;color:#fff1dd;border-radius:30px;font-weight:500;font-size:16px;min-height:44px;padding:7px}
 .pair button[aria-expanded=true]{background:#673452}
 .pair span{align-self:center;font-size:14px;overflow-wrap:anywhere}
-.pair strong{font-size:17px}
+.pair strong{display:block;font:500 21px/1.3 Georgia,serif;font-variant-numeric:tabular-nums}
+.pair span{padding:3px 0;text-align:center}
+.pair span small:first-child{color:#f4d7bc;font-size:13px;letter-spacing:.025em}
+.pair span strong em{font:400 13px system-ui;color:#efd6ca}
+.pair span .uncertain{font:400 14px/1.6 system-ui;color:#ffdb99}
 .stats{padding:14px 6px;gap:0;text-align:center}
 .stats>div{padding:0 5px;overflow-wrap:anywhere;font-size:14px}
 .stats>div+div{border-left:1px solid #b88a82}
@@ -138,7 +142,7 @@ function bind(btn,f){
 for(const [i,k] of ["am","pm"].entries()){
  const box=document.querySelector("."+k);
  box.querySelector("h3").textContent=i?"Evening":"Morning";
- box.querySelector(".cycleicon").textContent=i?"☾":"☼";
+
  box.querySelector(".rule").remove();
  const pair=document.createElement("div");pair.className="pair";
  box.querySelector(".cycleheader").after(pair);
@@ -157,21 +161,36 @@ for(const [cls,id] of [["mid","openmid"],["remarks","opennote"]]){
 $("retry").addEventListener("click",refresh);
 const sheetLink=document.querySelector(".sheet-link");
 if(sheetLink)$("sheetSlot").append(sheetLink.cloneNode(true));
-function showCycles(r){
+function showCycles(r,state="loading"){
  for(const k of ["am","pm"]){
  const c=r?.cycles?.[k];
+ const verified=state==="fresh";
  const skipped=/^skip$/i.test(c?.dose)||c?.dose==="0";
  const shot=Number(c?.dose)>0&&/^(?:0?[1-9]|1[0-2]):[0-5][0-9](?::[0-5][0-9])? [AP]M$/i.test(c.time)&&c.time.toLowerCase().endsWith(k);
- $(k+"tick").textContent=Number(c?.glucose)>0&&(shot||(skipped&&!c.time))?"✓":"";
+ $(k+"tick").textContent=verified&&Number(c?.glucose)>0&&(shot||(skipped&&!c.time))?"✓":"";
  for(const j of [0,1]){
  const btn=$(k+j),out=$(k+j+"value");
  const v=j?c?.dose:c?.glucose;
- btn.hidden=!!v||!!(j&&c?.time);out.hidden=!btn.hidden;
+ const occupied=!!v||!!(j&&c?.time);
+ btn.hidden=!verified||occupied;out.hidden=!btn.hidden;
  out.textContent="";
  if(btn.hidden){
-   const label=j?(shot?String(Number(v))+" units":skipped&&!c.time?"Skipped":"Check sheet"):v+" mg/dL";
-   const stamp=j?(shot?c.time:"Insulin"):(c.glucoseTime?"Logged "+c.glucoseTime:"Pre-shot");
-   out.append(element("strong",label),element("small",stamp));
+   const field=j?"Insulin":"Pre-shot";
+   out.append(element("small",field));
+   if(!occupied){
+     out.append(element("strong",state==="loading"?"Checking…":"Unverified","uncertain"));
+   }else if(j&&skipped&&!c.time){
+     out.append(element("strong","Skipped"));
+   }else if(j?shot:Number.isInteger(Number(v))&&Number(v)>0){
+     const value=element("strong",j?String(Number(v)):v);
+     value.append(element("em",j?" units":" mg/dL"));
+     out.append(value);
+     const time=j?c.time:c.glucoseTime;
+     if(time)out.append(element("small",j?time:"Logged "+time));
+   }else{
+     out.append(element("strong","Check sheet","uncertain"));
+   }
+   if(occupied&&state==="stale")out.append(element("small","Saved view"));
    const f=document.querySelector('[data-action="'+k+(j?'_insulin':'_preshot')+'"]');f.hidden=true;btn.setAttribute("aria-expanded","false")
  }
  }
@@ -348,14 +367,14 @@ async function refreshInside(){
  const snapshot={day,scope,at:start};
  if(today){
   snapshot.today={date:r.date,cycles:r.cycles};
-  showCycles(snapshot.today);
+  showCycles(snapshot.today,"fresh");
   $("today").textContent=[r.date,...["am","pm"].map(k=>{
    const c=r.cycles[k];
    return k.toUpperCase()+" · Pre-shot "+(c.glucose||"—")+" · Insulin "+(c.dose||"—")+" "+c.time+
    c.readings.map((v,j)=>v?" · +"+(j+1)+" "+v:"").join("");
   })].join(String.fromCharCode(10));
  }else{
-  showCycles(null);
+  showCycles(fresh&&old?.today||null,"stale");
   $("today").textContent=r.success?"Check the sheet date and timezone.":r.message;
  }
  for(const [id,result] of [[ids[0],g],[ids[1],i]]){
@@ -371,7 +390,7 @@ async function refreshInside(){
  $("retryActions").hidden=complete;
  $("setupStatus").textContent=complete?"Connected":r.unreachable?r.message:"Some entries couldn’t be verified. Check the sheet.";
  if(complete)$("lastSync").textContent="Last successful sync · "+new Date().toLocaleString("en-US",{timeZone:"America/Los_Angeles",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+" PT";
- notice.textContent=!today?"Couldn’t verify today’s entries. Check the sheet before logging.":!g.success||!i.success?"Some records couldn’t be verified. Check the sheet.":"";
+ notice.textContent=!today?(fresh&&old?.today?"Saved view · "+stamp+" PT. ":"")+"Couldn’t verify today’s entries. Check the sheet before logging.":!g.success||!i.success?"Some records couldn’t be verified. Check the sheet.":"";
 }
 $("settingsBtn").addEventListener("click",()=>{
  settingsOpen=$("setup").hidden;
