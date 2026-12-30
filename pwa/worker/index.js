@@ -393,7 +393,8 @@ async function loadWeek(){
  try{
   const r=await request("care_week",undefined,config,{days:period});
   if(version!==weekRevision)return;
-  if(!r.success||r.date!==day||day!==clockDay())throw Error();
+  if(!r.success)throw Error(r.message);
+  if(r.date!==day||day!==clockDay())throw Error("History date mismatch");
   const box=$("weekData");
   box.append(weekChart(r.days),element("p","Sheet dates, newest first. A dash means there’s no entry. Overnight readings stay with the evening cycle.","small"));
   for(const d of r.days){
@@ -408,8 +409,21 @@ async function loadWeek(){
    period=7;
    options.forEach((x,i)=>x.setAttribute("aria-pressed",String(i===0)));
   }
- }catch{
-  if(version===weekRevision)$("weekState").textContent="Recent entries unavailable. Check the spreadsheet.";
+ }catch(error){
+  if(version!==weekRevision)return;
+  $("weekData").replaceChildren();
+  // Only display known guidance. Raw responses can include private sheet data.
+  const reason=String(error?.message||"");
+  $("weekState").textContent=
+   /^Unknown action[.]?$/i.test(reason)?"History needs a dedicated app connection. Check PWA_TOKEN and the Apps Script version.":
+   /^Unauthorized request/i.test(reason)?"History couldn’t verify the app’s token. Check the connection in Settings.":
+   /sign in again/i.test(reason)?"Reopen the app and sign in again to view history.":
+   /timed out/i.test(reason)?"History took too long to load. Tap the date range to retry.":
+   /^Too many requests/.test(reason)?"Wait a minute, then tap the date range to retry.":
+   /^Sheet busy/.test(reason)?"The sheet is busy. Tap the date range to retry.":
+   reason==="History date mismatch"?"The sheet date doesn’t match today. Refresh before checking history.":
+   !navigator.onLine?"History needs an internet connection.":
+   "Recent entries unavailable. Check the spreadsheet.";
  }
 }
 const options=document.querySelectorAll("#range button");

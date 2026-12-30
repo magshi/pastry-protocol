@@ -113,3 +113,19 @@ test('vial age is visible only after a verified current-day refresh',async()=>{
  fail=true;await c.refreshInside();
  assert.equal(el.vial.hidden,true);
 });
+
+test('history distinguishes access, timeout and date errors without echoing sheet content',async()=>{
+ const el={week:{open:true},weekState:{},weekData:{replaceChildren(){}}};
+ const c=vm.createContext({$:id=>el[id],config:true,clockDay:()=>'2026-01-01',document:{hidden:false},navigator:{onLine:true}});
+ vm.runInContext(js.slice(js.indexOf('let weekRevision'),js.indexOf('const options=document.querySelectorAll("#range')),c);
+ for(const [response,expected] of [
+  [{success:false,message:'Unknown action.'},/PWA_TOKEN/],
+  [Error('The connection timed out. Try refreshing.'),/too long/],
+  [{success:true,date:'2025-12-31'},/date/],
+  [{success:false,message:'private details'},/^Recent entries unavailable\. Check the spreadsheet\.$/]
+ ]){
+  c.request=async()=>{if(response instanceof Error)throw response;return response};
+  await c.loadWeek();
+  assert.match(el.weekState.textContent,expected);
+ }
+});
