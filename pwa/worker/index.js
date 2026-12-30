@@ -3,7 +3,10 @@ const html = `<!doctype html>
 <body><main>
 <header><img src="/hero.jpg" alt="Illustrated portrait of Croissant"><h1>Croissant</h1><button class="gear" id="settingsBtn" aria-label="Connection settings" title="Connection settings"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2 3.5-2 1.8v5l2 1.8-2 3.5-2.4-1.3-2 .9L14 22h-4l-.6-2.6-2-.9L5 19.8l-2-3.5 2-1.8v-5L3 7.7l2-3.5 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.5"/></svg></button></header>
 <div class="dayline"><span id="date"></span></div>
-<section id="setup" class="panel" hidden><h2>Sheet connection</h2><span id="connection"></span><p>Enter your Apps Script URL and PWA token once.</p><form id="connectForm"><label for="endpoint">Apps Script /exec URL</label><input id="endpoint" type="url" placeholder="https://script.google.com/macros/s/…/exec" required autocomplete="off" autocapitalize="none" spellcheck="false"><label for="token">API token</label><input id="token" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false"><p class="small">Saved encrypted on the server for your signed-in account.</p><div class="buttonrow"><button type="submit" id="connectBtn" class="primary">Test &amp; save</button><button type="button" class="secondary" id="forgetBtn">Forget connection</button></div><p class="status" id="setupStatus" role="status"></p></form></section>
+<section id="setup" class="panel" hidden><h2>Sheet connection</h2>
+<p id="connection">Checking connection…</p>
+<p id="setupStatus" role="status"></p><p class="small" id="lastSync">No successful sync this session.</p>
+<button type="button" class="secondary" id="syncBtn">Refresh</button></section>
 <section id="log" hidden><section class="panel stats"><div>Last glucose<output id="bgStat">…</output></div><div>Last insulin<output id="doseStat">…</output></div></section><div class="status ok" role="status" id="receipt"></div><div id="sync"><p id="notice" role="status"></p><div id="retryActions" hidden><span id="sheetSlot"></span><button id="retry" type="button">Retry</button></div></div>
 <div class="cycle am"><div class="cycleheader"><span class="cycleicon">☀</span><h3>Morning (AM)</h3></div><form data-action="am_preshot" class="entry"><label for="amBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="amBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="am_insulin" class="entry"><label for="amDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="amDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
 <div class="cycle pm"><div class="cycleheader"><span class="cycleicon">☾</span><h3>Evening (PM)</h3></div><form data-action="pm_preshot" class="entry"><label for="pmBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="pmBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="pm_insulin" class="entry"><label for="pmDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="pmDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
@@ -84,21 +87,43 @@ body:has(#retryActions:not([hidden])) #log>.sheet-link{display:none}
 const js = `"use strict";
 const $=id=>document.getElementById(id);
 const key="croissant-connection-v1";
-let config=null, busy=false, pendingRemark=null;
+let settingsOpen=false, deploymentTail="", config=null, busy=false, pendingRemark=null;
 function setStatus(el, message, good){el.textContent=message;el.className="status "+(good?"ok":"error")}
 function clockDay(){return new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
-function render(){ $("date").textContent=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"long",month:"long",day:"numeric"}).format(new Date());$("connection").textContent=config?"Connected":"Not connected";$("connection").classList.toggle("connected",!!config);$("log").hidden=!config;$("setup").hidden=!!config; }
-function validateEndpoint(value){try{const u=new URL(value);return u.origin==="https://script.google.com"&&/^\\/macros\\/s\\/[A-Za-z0-9_-]+\\/exec$/.test(u.pathname)&&!u.search&&!u.hash&&!u.username&&!u.password}catch{return false}}
+function render(){ $("date").textContent=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"long",month:"long",day:"numeric"}).format(new Date());$("connection").textContent=config?"Connection saved"+(deploymentTail?" · Deployment …"+deploymentTail:""):"Not connected";$("connection").classList.toggle("connected",!!config);$("log").hidden=!config;$("setup").hidden=!!config&&!settingsOpen; }
 async function restore(){
+ if(busy)return;
+ $("setupStatus").textContent="Checking connection…";
  try{localStorage.removeItem(key)}catch{}
  setBusy(true);
- try{const state=await request("connection_status",undefined,true,{cache:true});config=state.success;scope=state.scope||"";if(!config)invalidate()}
+ try{const state=await request("connection_status",undefined,true,{cache:true});config=state.success;deploymentTail=state.deploymentTail||"";scope=state.scope||"";if(!config){invalidate();setStatus($("setupStatus"),"No saved connection for this account.",false)}}
  catch(e){setStatus($("setupStatus"),e.message,false)}
  finally{render();setBusy(false)}
  if(config)refresh()
 }
-function setBusy(on){busy=on;document.querySelectorAll("button").forEach(b=>{if(!b.closest("dialog"))b.disabled=on})}
-async function request(action,value,cfg=config,extra={}){if(!cfg)throw Error("Connect your sheet first.");if(!navigator.onLine)throw Error("Offline. Nothing was sent.");const response=await fetch("/api/log",{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",body:JSON.stringify({...(action==="connect"?cfg:action==="connection_status"?{}:{scope}),action,...(value===undefined?{}:{value}),...extra})});let data;try{data=await response.json()}catch{throw Error("Could not verify the result. Check the spreadsheet before retrying.")}if(!response.ok)throw Error(data.message||"Could not verify the result. Check the spreadsheet before retrying.");return data}
+function setBusy(on){busy=on;document.querySelectorAll("button").forEach(b=>{if(b.id!=="settingsBtn"&&!b.closest("dialog"))b.disabled=on})}
+async function request(action,value,cfg=config,extra={}){
+ if(!cfg)throw Error("Sheet connection unavailable.");
+ if(!navigator.onLine)throw Error("Offline. Nothing was sent.");
+ const reading=["connection_status","today","last_glucose","last_insulin","care_week"].includes(action);
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),reading?12000:45000);
+ try{
+  const response=await fetch("/api/log",{
+   method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",
+   signal:controller.signal,
+   body:JSON.stringify({...(action==="connection_status"?{}:{scope}),action,...(value===undefined?{}:{value}),...extra})
+  });
+  if(response.redirected||response.status===401)throw Error("Please reopen the app and sign in again.");
+  const data=await response.json();
+  if(!response.ok||typeof data?.success!=="boolean")throw Error(data?.message||"Could not verify the result.");
+  return data;
+ }catch(e){
+  if(controller.signal.aborted)throw Error(reading?"The connection timed out. Reload to try again.":"Timed out. The result is unknown. Verify before retrying.");
+  if(e instanceof SyntaxError)throw Error("Could not verify the response. Reopen the app and sign in again.");
+  throw e;
+ }finally{clearTimeout(timer)}
+}
 function toggleForm(f,btn){
  const open=f.hidden;
  document.querySelectorAll(".cycle .entry").forEach(x=>x.hidden=true);
@@ -303,6 +328,7 @@ async function refresh(){
 }
 async function refreshInside(){
  clearWeek();
+ $("setupStatus").textContent="Checking the sheet…";
  const day=clockDay(), start=Date.now(), old=cached();
  const stamp=old?new Date(old.at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/Los_Angeles"}):"";
  const notice=$("notice");
@@ -312,11 +338,11 @@ async function refreshInside(){
  for(const id of ids)paint(id,old?.[id]||"…");
  showCycles(old?.today||null);
  $("today").textContent="Checking today’s entries…";
- const read=async action=>{try{return await request(action)}catch{return {success:false,message:"Could not reach the sheet."}}};
+ const read=async action=>{try{return await request(action)}catch(e){return {success:false,unreachable:true,message:e.message||"Could not reach the sheet."}}};
  const r=await read("today");
  // Older scripts and missing annual rows can still supply individual summaries.
- const g=r.glucose||await read("last_glucose");
- const i=r.insulin||await read("last_insulin");
+ const g=r.unreachable?r:r.glucose||await read("last_glucose");
+ const i=r.unreachable?r:r.insulin||await read("last_insulin");
  const fresh=day===clockDay();
  const today=fresh&&r.success&&r.date===day&&["am","pm"].every(k=>Array.isArray(r.cycles?.[k]?.readings));
  const snapshot={day,scope,at:start};
@@ -341,19 +367,18 @@ async function refreshInside(){
   try{sessionStorage.setItem(snapshotKey,JSON.stringify(snapshot))}catch{}
  }
  if($("week").open)loadWeek();
- $("retryActions").hidden=!!(today&&g.success&&i.success);
+ const complete=!!(today&&g.success&&i.success);
+ $("retryActions").hidden=complete;
+ $("setupStatus").textContent=complete?"Connected":r.unreachable?r.message:"Some entries couldn’t be verified. Check the sheet.";
+ if(complete)$("lastSync").textContent="Last successful sync · "+new Date().toLocaleString("en-US",{timeZone:"America/Los_Angeles",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+" PT";
  notice.textContent=!today?"Couldn’t verify today’s entries. Check the sheet before logging.":!g.success||!i.success?"Some records couldn’t be verified. Check the sheet.":"";
 }
-$("settingsBtn").addEventListener("click",()=>{$("setup").hidden=!$("setup").hidden;if(!$("setup").hidden&&config){$("endpoint").value="";$("token").value="";$("token").placeholder="Enter token to reconnect"}});
-$("forgetBtn").addEventListener("click",async()=>{
- if(!confirm("Remove the saved connection across your devices?"))return;
- setBusy(true);
- try{await request("disconnect",undefined,true)}catch(e){setStatus($("setupStatus"),e.message,false);return}finally{setBusy(false)}
-try{localStorage.removeItem(key)}catch{}clearWeek();invalidate();scope="";config=null;pendingRemark=null;$("today").textContent="";$("connectForm").reset();$("lastGlucose").textContent="Glucose: not loaded";$("lastInsulin").textContent="Insulin: not loaded";document.querySelectorAll(".entry").forEach(f=>{f.reset();f.querySelector(".status").textContent=""});setStatus($("setupStatus"),"Connection removed from your account.",true);render()});
-$("connectForm").addEventListener("submit",async e=>{e.preventDefault();if(busy)return;const endpoint=$("endpoint").value.trim(),token=$("token").value.trim();if(!validateEndpoint(endpoint)||!token){setStatus($("setupStatus"),"Enter a valid Google Apps Script /exec URL and token.",false);return}setBusy(true);setStatus($("setupStatus"),"Checking connection…",true);try{const candidate={endpoint,token};const result=await request("connect",undefined,candidate);if(!result.success&&!/^No glucose entries found\\./.test(result.message)){setStatus($("setupStatus"),result.message,false);return}invalidate();scope=result.scope||"";pendingRemark=null;
- document.querySelectorAll(".entry").forEach(f=>{f.reset();f.querySelector(".status").textContent=""});
- $("receipt").textContent="";
- config=true;$("endpoint").value="";$("setupStatus").textContent="";$("token").value="";render();await refreshInside()}catch(e){setStatus($("setupStatus"),e.message,false)}finally{setBusy(false)}});
+$("settingsBtn").addEventListener("click",()=>{
+ settingsOpen=$("setup").hidden;
+ $("setup").hidden=!settingsOpen;
+ $("settingsBtn").setAttribute("aria-expanded",String(settingsOpen));
+});
+$("syncBtn").addEventListener("click",()=>config?refresh():restore());
 function confirmDose(cycle,value){return new Promise(resolve=>{const d=$("confirm");$("confirmText").textContent="Record "+value+" units of "+cycle+" insulin, given now?";d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal()})}
 function confirmMid(message){return new Promise(resolve=>{const d=$("midConfirm");$("midConfirmText").textContent=message;d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal()})}
 $("midCancel").addEventListener("click",()=>$("midConfirm").close("cancel"));
@@ -409,13 +434,6 @@ async function vault(env,user){
   const name="connection/v1/"+encodeURIComponent(user);
   const params=iv=>({name:"AES-GCM",iv,additionalData:encode(name)});
   return {
-    async save(data){
-      const iv=crypto.getRandomValues(new Uint8Array(12));
-      const cipher=await crypto.subtle.encrypt(params(iv),key,encode(JSON.stringify(data)));
-      const bytes=new Uint8Array(12+cipher.byteLength);
-      bytes.set(iv);bytes.set(new Uint8Array(cipher),12);
-      await env.BUCKET.put(name,bytes);return Array.from(iv).join("-");
-    },
     async read(){
       const obj=await env.BUCKET.get(name);
       if(!obj)return null;
@@ -423,16 +441,17 @@ async function vault(env,user){
       const clear=await crypto.subtle.decrypt(params(bytes.slice(0,12)),key,bytes.slice(12));
       return {...JSON.parse(new TextDecoder().decode(clear)),scope:Array.from(bytes.slice(0,12)).join("-")};
     },
-    async remove(expected){
-      const obj=await env.BUCKET.get(name);
-      if(!obj)return true;
-      // Allow deletion with a matching connection ID even if decryption fails.
-      const bytes=new Uint8Array(await obj.arrayBuffer());
-      if(!expected||expected!==Array.from(bytes.slice(0,12)).join("-"))return false;
-      await env.BUCKET.delete(name);
-      return true;
-    }
   };
+}
+async function connection(env,user){
+  // Only an explicitly designated identity may use runtime credentials.
+  if(env.PWA_OWNER_ID||env.PWA_EXEC_URL||env.PWA_TOKEN){
+    if(!env.PWA_OWNER_ID||!endpoint(env.PWA_EXEC_URL)||!env.PWA_TOKEN)throw Error();
+    if(user!==env.PWA_OWNER_ID)return null;
+    const hash=await crypto.subtle.digest("SHA-256",encode(env.PWA_EXEC_URL));
+    return {endpoint:env.PWA_EXEC_URL,token:env.PWA_TOKEN,scope:"site-"+Array.from(new Uint8Array(hash)).join("-")};
+  }
+  return (await vault(env,user)).read();
 }
 function projectCycles(source){
  const cycles={};
@@ -450,24 +469,19 @@ async function proxy(request,env){
   if(request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="application/json")return err("Invalid request format.");
   let p;try{const body=await request.text();if(body.length>16384)return err("Request too large.",413);p=JSON.parse(body)}catch{return err("Invalid request.")}
   if(!p||typeof p!=="object"||Array.isArray(p))return err("Invalid request.");
-  const connecting=p.action==="connect";
-  let store;
+  if("endpoint" in p||"token" in p||p.action==="connect"||p.action==="disconnect")
+    return err("Connection settings are managed on the server.");
   try{
-    store=await vault(env,request.headers.get("oai-authenticated-user-id"));
-    if(connecting){p={action:"last_glucose",endpoint:p.endpoint,token:p.token}}
-    else{
-      if("endpoint" in p||"token" in p)return err("Reconnect through settings.");
-      if(p.action==="disconnect")return await store.remove(p.scope)
-        ?json({success:true,message:"Removed."}):err("Connection changed. Reload before disconnecting.",409);
-      const saved=await store.read();
-      if(p.action==="connection_status")return json({...(saved&&p.cache===true?{scope:saved.scope}:{}),success:!!saved,message:saved?"Connected":"Setup required"});
-      if(!saved)return err("Connect your sheet in settings.",409);
-      // An already open tab must never silently switch sheets after a reconnect.
-      if((writes.has(p.action)||p.scope!==undefined)&&p.scope!==saved.scope)
-        return err("The connection changed. Reload the app and check the sheet.",409);
-      p={...p,...saved};
-    }
-  }catch{return err("Connection storage unavailable. Try again or reconnect in settings.",503)}
+    const saved=await connection(env,request.headers.get("oai-authenticated-user-id"));
+    if(p.action==="connection_status")return json({
+      ...(saved&&p.cache===true?{scope:saved.scope,deploymentTail:new URL(saved.endpoint).pathname.split("/")[3].slice(-8)}:{}),
+      success:!!saved,message:saved?"Connected":"Setup required"
+    });
+    if(!saved)return err("No connection for this account.",409);
+    if((writes.has(p.action)||p.scope!==undefined)&&p.scope!==saved.scope)
+      return err("The connection changed. Reload the app and check the sheet.",409);
+    p={...p,...saved};
+  }catch{return err("Connection unavailable. Try refreshing.",503)}
   const url=endpoint(p.endpoint);if(!url||typeof p.token!=="string"||p.token.length===0||p.token.length>512)return err("Invalid connection.");
   if(!writes.has(p.action)&&!reads.has(p.action))return err("Unknown action.");
   if(p.action==="remarks"){
@@ -501,11 +515,6 @@ async function proxy(request,env){
     }
     if(!upstream.ok)return err("Google did not return a successful response. Check the sheet before retrying.",502);
     const r=await upstream.json();if(typeof r.success!=="boolean"||typeof r.message!=="string")return err("Unexpected Apps Script response. Check the sheet before retrying.",502);
-    if(connecting){
-      if(!r.success && r.message!=="No glucose entries found.")return err("Could not verify URL and token. Check Apps Script settings.");
-      let savedScope;try{savedScope=await store.save({endpoint:url.href,token:p.token})}catch{return err("Unable to save connection.",503)}
-      return json({success:true,message:"Connected.",scope:savedScope});
-    }
     const result={success:r.success,message:r.message.slice(0,2000),already_recorded:r.already_recorded===true};
     if(p.action==="mid_cycle"&&p.stage==="preview"&&r.success){
       if(!validPreview(r))return err("Apps Script returned an invalid mid-cycle preview. Nothing was committed.",502);

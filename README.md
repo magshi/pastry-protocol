@@ -21,9 +21,9 @@ Annual tabs named by year (for example, 2026), headers in row 6, dates starting 
 
 ## Connect the private app
 
-Open the private Site in Safari, sign in, choose Share → Add to Home Screen and launch Croissant. Enter the existing Apps Script /exec URL and PWA_TOKEN once. **Test & save** checks last_glucose without writing. Settings lets you replace the connection or forget it across devices. Forgetting a connection does not revoke the token in Google.
+Open the private Site in Safari, sign in and choose Share → Add to Home Screen. Settings shows connection health, the last eight deployment ID characters and the last successful refresh since launch. Refresh reads the sheet. Credentials cannot be entered or removed in the browser.
 
-The browser sends requests to the same-origin /api/log Worker. It requires a signed-in Sites identity and matching origin. The Worker stores the URL and token encrypted with AES-256-GCM in R2 under that identity. The separate CONNECTION_KEY runtime secret decrypts them for forwarding to Apps Script. Keep the Site owner-only. Never replace the key during routine deployments.
+Keep the Site owner-only. Existing users retain their encrypted R2 connection. Preserve BUCKET and CONNECTION_KEY across releases. For a fresh installation or to replace the saved connection, set all three private runtime values together: PWA_OWNER_ID (the authenticated Sites user ID), PWA_EXEC_URL (the existing Apps Script web app URL) and PWA_TOKEN (matching the Script Property). This override only serves that identity. Removing all three restores the prior encrypted connection if it exists. Revoke obsolete tokens in Apps Script.
 
 The dashboard displays the latest records and today's AM/PM entries. A checkmark describes sheet data only. Use Sheet details & refresh to review timestamps and status. Log shots immediately after giving them. No offline queue.
 
@@ -76,7 +76,7 @@ For remarks generate a fresh UUID as request_id per new note and reuse on retrie
 - **Unauthorized** — check that the client token matches its Script Property and that /exec points to the updated deployment.
 - **Unknown action or missing daily entries** — verify the live script version, year tab, headers, date row and timezone. Do not assume a blank field means no dose was given.
 - **Timeout or duplicate** — inspect the sheet before retrying. For an expired mid-cycle confirmation start a new preview.
-- **Storage unavailable** — verify the BUCKET binding and original CONNECTION_KEY. A lost key requires reconnecting.
+- **Storage unavailable** — verify the BUCKET binding and original CONNECTION_KEY. If the key was lost, configure the runtime override above.
 
 ## Source and releases
 
