@@ -33,3 +33,17 @@ test('one read refreshes a modern dashboard, including a failed summary',async()
  assert.equal(el.lastInsulin.textContent,'check');
  assert.match(el.notice.textContent,/verified/);
 });
+test('legacy reads share a deadline and stop after timeout',async()=>{
+ const deadlines=[],el={};
+ const c=vm.createContext({clearWeek(){},clockDay:()=>'day',$:id=>el[id]??={},summary(){},showCycles(){},
+ request:async(a,v,cfg,extra,deadline)=>{
+  deadlines.push(deadline);
+  if(a==='today')return {success:false,message:'Unknown action.'};
+  throw Error('Request timed out');
+ }});
+ vm.runInContext(code,c);await c.refreshInside();
+ assert.equal(deadlines.length,2);
+ assert.ok(Number.isFinite(deadlines[0]));
+ assert.equal(deadlines[0],deadlines[1]);
+ assert.match(el.setupStatus.textContent,/timed out/);
+});
