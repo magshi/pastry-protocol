@@ -4,22 +4,22 @@ import vm from 'node:vm';
 import worker from '../worker/index.js';
 const js=await (await worker.fetch(new Request('https://example.org/app.js'))).text();
 const code=js.slice(js.indexOf('const snapshotKey'),js.indexOf('$("settingsBtn").add'));
-test('cache requires same connection, date and age under 15 minutes',()=>{
+test('cache requires same connection, date and age under a day',()=>{
  const c=vm.createContext({});vm.runInContext(code,c);
  const x={at:100,day:'day',scope:'abc'};
  assert.ok(c.recent(x,110,'day','abc'));
- for(const args of [[99,'day','abc'],[900100,'day','abc'],[110,'other','abc'],[110,'day','xyz'],[110,'day','']])assert.ok(!c.recent(x,...args));
+ for(const args of [[99,'day','abc'],[86400100,'day','abc'],[110,'other','abc'],[110,'day','xyz'],[110,'day','']])assert.ok(!c.recent(x,...args));
 });
 test('reload shows saved values until reads settle, then reports unsupported today',async()=>{
  let stored,fail=false;
  const el={},cycle={readings:[],dose:'2',time:'7:30 AM',glucose:'123'};
  const c=vm.createContext({clearWeek(){},clockDay:()=>'day',$:id=>el[id]??={},summary(){},showCycles(){},
- sessionStorage:{getItem:()=>stored,setItem:(_,s)=>stored=s,removeItem:()=>stored=null},
+ localStorage:{getItem:()=>stored,setItem:(_,s)=>stored=s,removeItem:()=>stored=null},
  request:async a=>a==='today'?(fail?{success:false,message:'Unknown action.'}:{success:true,date:'day',cycles:{am:cycle,pm:cycle}}):{success:true,message:a,token:'secret'}});
  vm.runInContext(code+';scope="id"',c);
  const first=c.refreshInside();assert.match(el.notice.textContent,/Checking/);await first;
  assert.ok(!stored.includes('secret'));fail=true;
- const next=c.refreshInside();assert.match(el.notice.textContent,/Saved view/);assert.equal(el.lastGlucose.textContent,'last_glucose');
+ const next=c.refreshInside();assert.match(el.notice.textContent,/Last updated/);assert.equal(el.lastGlucose.textContent,'last_glucose');
  await next;assert.match(el.notice.textContent,/Couldn’t verify/);assert.ok(!JSON.parse(stored).today);
 });
 test('one read refreshes a modern dashboard, including a failed summary',async()=>{
@@ -67,4 +67,30 @@ test('a failed render clears previously actionable fields',async()=>{
  assert.deepEqual(states,['stale']);
  assert.equal(el.retryActions.hidden,false);
  assert.match(el.setupStatus.textContent,/display/);
+});
+test('a new browser session restores only safe dashboard fields after matching the connection',()=>{
+ let stored;
+ const storage={getItem:()=>stored,setItem:(_,s)=>stored=s,removeItem:()=>stored=null};
+ const open=id=>{
+  const ctx=vm.createContext({localStorage:storage,clockDay:()=>'2026-12-30'});
+  vm.runInContext(code+';scope='+JSON.stringify(id),ctx);
+  return ctx;
+ };
+ const cycle={dose:'2',glucose:'120',remarks:'sensitive',readings:['sensitive'],token:'sensitive'};
+ open('one').saveSnapshot({day:'2026-12-30',scope:'one',at:Date.now()-3600000,token:'sensitive',endpoint:'sensitive',
+   today:{cycles:{am:cycle,pm:cycle},note:'sensitive'},lastInsulin:'recent'});
+ assert.doesNotMatch(stored,/sensitive|remarks|token|readings|endpoint/);
+ assert.equal(open('one').cached().today.cycles.am.glucose,'120');
+ assert.equal(open('two').cached(),undefined);
+ assert.equal(stored,null);
+});
+test('blocked storage does not prevent loading the fresh dashboard',async()=>{
+ const el={},c=vm.createContext({localStorage:{getItem(){throw Error()},setItem(){throw Error()}},
+  clearWeek(){},clockDay:()=>'day',$:id=>el[id]??={},summary(){},showCycles(){},
+  request:async()=>({success:true,date:'day',cycles:{am:{readings:[]},pm:{readings:[]}},
+    glucose:{success:true,message:'fresh'},insulin:{success:true,message:'dose'}})});
+ vm.runInContext(code+';scope="id"',c);
+ await c.refreshInside();
+ assert.equal(el.lastGlucose.textContent,'fresh');
+ assert.equal(el.setupStatus.textContent,'Connected');
 });

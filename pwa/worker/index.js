@@ -6,7 +6,7 @@ const html = `<!doctype html>
 <dialog id="setup" class="sheet" aria-labelledby="stitle"><div class="sectionhead"><h2 id="stitle">Sheet connection</h2><button id="done">Done</button></div>
 <p id="connection">Checking connection…</p>
 <p id="setupStatus" role="status"></p><p class="small" id="lastSync">No successful sync this session.</p>
-<button type="button" class="secondary" id="syncBtn">Refresh</button><p class="small">Log insulin only after giving it. The sheet records the current time. Nothing is queued offline.</p></dialog><p id="offline" role="status" hidden>Sheet unavailable. Open Settings to refresh.</p>
+<button type="button" class="secondary" id="syncBtn">Refresh</button><p class="small">Log insulin only after giving it. The sheet records the current time. Nothing is queued offline.</p><p class="small">This browser remembers today’s dashboard for faster reopening. Saved readings are unverified until the sheet refreshes.</p><button type="button" id="clearSaved" class="secondary">Clear saved dashboard</button></dialog><p id="offline" role="status" hidden>Sheet unavailable. Open Settings to refresh.</p>
 <section id="log" hidden><section class="panel stats"><div><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12ZM8.5 14q0 3 3 3.5"/></svg>Last glucose<output id="bgStat">…</output></div><div><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 22l5-5m-2-2 10-10 4 4-10 10zM13 3l8 8M17 7l4-4m-2-2 4 4M9 11l2 2m1-5 2 2"/></svg>Last insulin<output id="doseStat">…</output></div></section><div class="status ok" role="status" id="receipt"></div><div id="sync"><p id="notice" role="status"></p><div id="retryActions" hidden><span id="sheetSlot"></span><button id="retry" type="button">Retry</button></div></div>
 <div class="cycle am"><div class="cycleheader"><span class="cycleicon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><circle cx="20" cy="20" r="8.4"/><g transform="rotate(0 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(45 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(90 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(135 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(180 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(225 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(270 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(315 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g></svg></span><h3>Morning (AM)</h3></div><form data-action="am_preshot" class="entry"><label for="amBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="amBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="am_insulin" class="entry"><label for="amDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="amDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
 <div class="cycle pm"><div class="cycleheader"><span class="cycleicon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><path d="M20 4.5A15.6 15.6 0 1 0 35.5 23C23 31 10 16 20 4.5Z"/><g fill="currentColor" stroke="none"><path d="M28 4q.5 7 5 7-4.5 0-5 7-.5-7-5-7 4.5 0 5-7M36 13q.3 4 3 4-2.7 0-3 4-.3-4-3-4 2.7 0 3-4"/><circle cx="22" cy="18" r="1"/></g></svg></span><h3>Evening (PM)</h3></div><form data-action="pm_preshot" class="entry"><label for="pmBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="pmBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="pm_insulin" class="entry"><label for="pmDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="pmDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
@@ -408,18 +408,37 @@ for(const btn of document.querySelectorAll("#topics button")){
   input.focus();
  };
 }
-const snapshotKey="croissant.summary.v1";
+const snapshotKey="croissant.summary.v2";
 let scope="";
-function invalidate(){try{sessionStorage.removeItem(snapshotKey)}catch{}}
+function invalidate(){try{localStorage.removeItem(snapshotKey)}catch{}}
 function recent(x,now,day,id){
- return !!id&&x?.scope===id&&x.day===day&&Number.isFinite(x.at)&&now>=x.at&&now-x.at<900000;
+ return !!id&&x?.scope===id&&x.day===day&&Number.isFinite(x.at)&&now>=x.at&&now-x.at<86400000;
 }
 function cached(){
  try{
-  const x=JSON.parse(sessionStorage.getItem(snapshotKey));
-  if(recent(x,Date.now(),clockDay(),scope))return x;
+  const x=JSON.parse(localStorage.getItem(snapshotKey));
+  if(recent(x,Date.now(),clockDay(),scope) &&
+     ["lastGlucose","lastInsulin"].every(k=>x[k]===undefined||typeof x[k]==="string") &&
+     (!x.today || (x.today.date===x.day && ["am","pm"].every(k=>{
+       const c=x.today.cycles?.[k];
+       return c && ["glucose","dose","time","glucoseTime"].every(field=>typeof c[field]==="string");
+     }))))return x;
   invalidate();
  }catch{}
+}
+function saveSnapshot(x){
+ // Never persist the API response, notes, credentials, or history.
+ const {day,scope,at,lastGlucose,lastInsulin}=x;
+ const saved={day,scope,at,lastGlucose,lastInsulin};
+ if(x.today){
+  const cycles={};
+  for(const k of ["am","pm"]){
+   const {glucose="",dose="",time="",glucoseTime=""}=x.today.cycles[k];
+   cycles[k]={glucose,dose,time,glucoseTime};
+  }
+  saved.today={date:day,cycles};
+ }
+ try{localStorage.setItem(snapshotKey,JSON.stringify(saved))}catch{}
 }
 function paint(id,msg){$(id).textContent=msg;summary(id,msg)}
 async function refresh(){
@@ -444,7 +463,7 @@ async function updateDashboard(){
  const stamp=old?new Date(old.at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/Los_Angeles"}):"";
  const notice=$("notice");
  $("retryActions").hidden=true;
- notice.textContent=old?"Saved view · "+stamp+" PT · Updating…":"Checking the sheet…";
+ notice.textContent=old?"Last updated "+stamp+" PT · Checking the sheet…":"Checking the sheet…";
  const ids=["lastGlucose","lastInsulin"];
  for(const id of ids)paint(id,old?.[id]||"…");
  showCycles(old?.today||null);
@@ -471,12 +490,12 @@ async function updateDashboard(){
   $("today").textContent=r.success?"Check the sheet date and timezone.":r.message;
  }
  for(const [id,result] of [[ids[0],g],[ids[1],i]]){
-  paint(id,fresh?result.message:"Refresh required");
+  paint(id,fresh?(!result.success&&!today&&old?.[id]||result.message):"Refresh required");
   if(fresh&&result.success)snapshot[id]=result.message;
  }
- invalidate();
+ if(!fresh)invalidate();
  if(scope&&fresh&&(today||g.success||i.success)){
-  try{sessionStorage.setItem(snapshotKey,JSON.stringify(snapshot))}catch{}
+  saveSnapshot(snapshot);
  }
  if($("week").open){
   if(r.success&&!g.unreachable&&!i.unreachable)loadWeek();
@@ -486,11 +505,12 @@ async function updateDashboard(){
  $("retryActions").hidden=complete;
  $("setupStatus").textContent=complete?"Connected":([r,g,i].find(x=>x.unreachable)?.message||(!r.success?r.message:"Some entries couldn’t be verified. Check the sheet."));
  if(complete)$("lastSync").textContent="Last successful sync · "+new Date().toLocaleString("en-US",{timeZone:"America/Los_Angeles",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+" PT";
- notice.textContent=!today?(fresh&&old?.today?"Saved view · "+stamp+" PT. ":"")+"Couldn’t verify today’s entries. Check the sheet before logging.":!g.success||!i.success?"Some records couldn’t be verified. Check the sheet.":"";
+ notice.textContent=!today?(fresh&&old?"Saved view · Last updated "+stamp+" PT. ":"")+"Couldn’t verify today’s entries. Check the sheet before logging.":!g.success||!i.success?"Some records couldn’t be verified. Check the sheet.":"";
 }
 $("settingsBtn").addEventListener("click",()=>{
  $("setup").showModal();
 });
+$("clearSaved").onclick=()=>{invalidate();$("setupStatus").textContent="Saved dashboard cleared. The next successful refresh will save a new copy."};
 $("done").onclick=()=>$("setup").close();
 $("syncBtn").addEventListener("click",()=>config?refresh():restore());
 function confirmDose(cycle,value){return new Promise(resolve=>{const d=$("confirm");$("confirmText").textContent="Record "+value+" units of "+cycle+" insulin, given now?";d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal()})}
@@ -531,7 +551,7 @@ document.querySelectorAll(".entry").forEach(form=>form.addEventListener("submit"
  }catch(e){setStatus(status,e.message+" Check the sheet before retrying.",false)}
  finally{input.disabled=false;setBusy(false);if($("week").open&&!$("weekState").textContent&&!$("weekData").childElementCount)loadWeek()}
 }));
-$("refresh").addEventListener("click",refresh);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&config&&!busy)refresh()});restore();setInterval(()=>{if(currentDay!==clockDay()&&!busy){currentDay=clockDay();$("doseStat").textContent="…";$("bgStat").textContent="…";$("receipt").textContent="";showCycles(null);refresh()}else elapsed();$("date").textContent=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"long",month:"long",day:"numeric"}).format(new Date())},30000);
+$("refresh").addEventListener("click",refresh);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&config&&!busy)refresh()});restore();setInterval(()=>{if(currentDay!==clockDay()&&!busy){currentDay=clockDay();invalidate();$("doseStat").textContent="…";$("bgStat").textContent="…";$("receipt").textContent="";showCycles(null);refresh()}else elapsed();$("date").textContent=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"long",month:"long",day:"numeric"}).format(new Date())},30000);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 `;
 const manifest=JSON.stringify({id:"/",name:"Croissant",short_name:"Croissant",start_url:"/",scope:"/",display:"standalone",background_color:"#280921",theme_color:"#280921",icons:[{src:"/portrait-192.png",sizes:"192x192",type:"image/png"},{src:"/portrait-512.png",sizes:"512x512",type:"image/png"}]});

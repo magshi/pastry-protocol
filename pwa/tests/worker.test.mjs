@@ -93,7 +93,8 @@ test('remarks accepts text only, preserves multiline content, and forwards no un
 });
 test('clears legacy storage and never persists new credentials',async()=>{
  const js=await (await worker.fetch(new Request(origin+'/app.js'))).text();
- assert.match(js,/localStorage.removeItem/);assert.doesNotMatch(js,/localStorage\.(getItem|setItem)/);
+ assert.match(js,/localStorage.removeItem/);assert.deepEqual(js.match(/localStorage\.(?:getItem|setItem)\([^;\n}]+/g),
+  ['localStorage.getItem(snapshotKey))','localStorage.setItem(snapshotKey,JSON.stringify(saved))']);
 });
 test('today forwards only cycle data',async()=>{
  const old=globalThis.fetch;
