@@ -14,7 +14,7 @@ const HEADER = 6;
 const FIRST = 7;
 const CYCLES = { am: { bg: 2, dose: 3, time: 4 }, pm: { bg: 16, dose: 17, time: 18 } };
 
-const ACTIONS = ['am_preshot','pm_preshot','am_insulin','pm_insulin','am_skip','pm_skip','mid_cycle','remarks','last_glucose','last_insulin','today'];
+const ACTIONS = ['am_preshot','pm_preshot','am_insulin','pm_insulin','am_skip','pm_skip','mid_cycle','remarks','last_glucose','last_insulin','today','care_week'];
 function clientFor(token, props) {
   if (typeof token !== 'string' || !token.trim()) return '';
   for (const [name,key] of [['pwa','PWA_TOKEN'],['siri','SIRI_TOKEN'],['legacy','API_TOKEN']]) {
@@ -31,14 +31,35 @@ function admit(props, client, now) {
   props.setProperty(key, minute + ':' + (used+1));
   return true;
 }
-function todayStatus(row, summary = {}) {
+// Keep day labels tied to sheet rows. Overnight readings stay with their PM cycle.
+function careWeek(ss, now) {
+  const today = day(now);
+  const rows = history(ss,now);
+  const days = [];
+  let date = today;
+  for (let n=0;n<7;n++,date=previousDay(date)) {
+    const row = rows.find(r=>r.date===date);
+    if (!row) {
+      days.push({date,missing:true});
+      continue;
+    }
+    const cycles = cycleValues(row);
+    days.push({date,cycles});
+  }
+  const remarks = rows.find(r=>r.date===today)?.values[30] || '';
+  return reply(true,'Recent sheet entries.',{date:today,days,remarks});
+}
+function cycleValues(row) {
   const cycles = {};
   for (const [key,c] of Object.entries(CYCLES)) {
     const v = row.values;
     cycles[key] = {glucose:v[c.bg-1],dose:v[c.dose-1],time:v[c.time-1],
       readings:v.slice(c.time,c.time+11)};
   }
-  return reply(true,'Current sheet entries.',{date:row.date,cycles,...summary});
+  return cycles;
+}
+function todayStatus(row, summary = {}) {
+  return reply(true,'Current sheet entries.',{date:row.date,cycles:cycleValues(row),...summary});
 }
 function doPost(e) {
   let client='', action='', result;
@@ -73,6 +94,7 @@ function handleRequest(e, audit) {
     const now = new Date();
     const today = day(now);
     const action = p.action;
+    if (action === 'care_week' && client === 'pwa') return careWeek(ss, now);
     if (action === 'last_insulin') return lastInsulin(ss, now);
     if (action === 'last_glucose') return lastGlucose(ss, now);
     if (action === 'mid_cycle') return midCycle(ss, now, p, secret);

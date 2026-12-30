@@ -13,7 +13,7 @@ test('cache requires same connection, date and age under 15 minutes',()=>{
 test('reload shows saved values until reads settle, then reports unsupported today',async()=>{
  let stored,fail=false;
  const el={},cycle={readings:[],dose:'2',time:'7:30 AM',glucose:'123'};
- const c=vm.createContext({clockDay:()=>'day',$:id=>el[id]??={},summary(){},showCycles(){},
+ const c=vm.createContext({clearWeek(){},clockDay:()=>'day',$:id=>el[id]??={},summary(){},showCycles(){},
  sessionStorage:{getItem:()=>stored,setItem:(_,s)=>stored=s,removeItem:()=>stored=null},
  request:async a=>a==='today'?(fail?{success:false,message:'Unknown action.'}:{success:true,date:'day',cycles:{am:cycle,pm:cycle}}):{success:true,message:a,token:'secret'}});
  vm.runInContext(code+';scope="id"',c);
@@ -24,7 +24,7 @@ test('reload shows saved values until reads settle, then reports unsupported tod
 });
 test('one read refreshes a modern dashboard, including a failed summary',async()=>{
  const calls=[],el={},cycle={readings:Array(11).fill(''),glucose:'',dose:'',time:''};
- const c=vm.createContext({clockDay:()=>'day',$:id=>el[id]??={},summary(){},showCycles(){},
+ const c=vm.createContext({clearWeek(){},clockDay:()=>'day',$:id=>el[id]??={},summary(){},showCycles(){},
  request:async a=>{calls.push(a);return {success:true,date:'day',cycles:{am:cycle,pm:cycle},
  glucose:{success:true,message:'reading'},insulin:{success:false,message:'check'}}}});
  vm.runInContext(code,c);await c.refreshInside();

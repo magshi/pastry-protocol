@@ -8,8 +8,8 @@ const html = `<!doctype html>
 <div class="cycle am"><div class="cycleheader"><span class="cycleicon">☀</span><h3>Morning (AM)</h3></div><form data-action="am_preshot" class="entry"><label for="amBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="amBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="am_insulin" class="entry"><label for="amDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="amDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
 <div class="cycle pm"><div class="cycleheader"><span class="cycleicon">☾</span><h3>Evening (PM)</h3></div><form data-action="pm_preshot" class="entry"><label for="pmBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="pmBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="pm_insulin" class="entry"><label for="pmDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="pmDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
 <button class="primary" id="openmid">+ Mid-cycle reading</button><section class="panel mid"><div class="cycleheader"><span class="cycleicon">◷</span><h3>Mid-cycle glucose</h3></div><form data-action="mid_cycle" class="entry"><label for="midBg">Glucose reading</label><div class="fieldrow"><div class="field"><input id="midBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Preview</button></div><p class="small hint">Uses the last recorded shot to find the right +hour column.</p><p class="status" role="status"></p></form></section>
-<button id="opennote">✎　Add a remark</button><section class="panel remarks"><h2>Remarks</h2><form data-action="remarks" class="entry"><label for="remark">Add a note</label><textarea id="remark" rows="3" maxlength="2000" placeholder="Appetite, medication, symptoms…" required></textarea><button class="primary" type="submit">Save remark</button><p class="small hint">Appends a timestamped note to today's remarks.</p><p class="status" role="status"></p></form></section>
-<!--sheet-link--><details class="panel latest"><summary>Sheet details &amp; refresh</summary><h2>On the sheet today</h2><p id="today" role="status"></p><div class="sectionhead"><h2>Latest records</h2><button class="secondary" id="refresh">Refresh</button></div><p id="lastGlucose">Glucose: not loaded</p><p id="lastInsulin">Insulin: not loaded</p><p class="small">Records may be stale. Check the sheet or your own administration records before making treatment decisions.</p></details>
+<button id="opennote">✎　Add a remark</button><section class="panel remarks"><h2>Remarks</h2><form data-action="remarks" class="entry"><label for="remark">Add a note</label><div id="topics" aria-label="Remark prompts"><button type="button">Appetite</button><button type="button">Medication</button><button type="button">Stool</button><button type="button">Ketones</button></div><textarea id="remark" rows="3" maxlength="2000" placeholder="Appetite, medication, symptoms…" required></textarea><button class="primary" type="submit">Save remark</button><p class="small hint">Appends a timestamped note to today's remarks.</p><p class="status" role="status"></p></form></section>
+<!--sheet-link--><details id="week" class="panel latest"><summary>Past 7 days</summary><p id="weekState" role="status"></p><div id="weekData"></div></details><details class="panel latest"><summary>Sheet details &amp; refresh</summary><h2>On the sheet today</h2><p id="today" role="status"></p><div class="sectionhead"><h2>Latest records</h2><button class="secondary" id="refresh">Refresh</button></div><p id="lastGlucose">Glucose: not loaded</p><p id="lastInsulin">Insulin: not loaded</p><p class="small">Records may be stale. Check the sheet or your own administration records before making treatment decisions.</p></details>
 <p class="small foot">Log a shot only after giving it. The script records the current time. No entry is queued offline.</p></section>
 </main>
 <dialog id="confirm"><form method="dialog"><h2>Confirm insulin record</h2><p id="confirmText"></p><p class="small">Only confirm if you have already given this exact dose to Croissant.</p><div class="buttonrow"><button class="secondary" value="cancel">Cancel</button><button class="primary" value="confirm">Yes, already given</button></div></form></dialog>
@@ -59,6 +59,12 @@ h3,h2{font:italic 500 25px Georgia,serif;letter-spacing:0}
 .entry{margin-top:12px}.entry button{font-size:15px}
 .field,#setup input:not([type=checkbox]),.remarks textarea{background:#2f1125;border-color:#865269;color:#fff}
 .small,.field span{color:#ecd5d1}.status{overflow-wrap:anywhere}
+#topics{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+#topics button{background:#35132b;color:#ffdfb2;padding:8px 12px;min-height:44px;border:1px solid #916078;border-radius:22px}
+.weekChart svg{width:100%;fill:#ffebd5;font-size:11px}
+.weekChart h3{margin:12px 0 4px}.legend{white-space:pre-wrap;color:#ffdfb2;font-size:14px}
+.weekRow{border-top:1px solid #89566b;padding:12px 0 0}
+.weekRow strong{color:#ffd58b}.weekRow p{line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;margin:4px 0 12px}
 .latest{margin-top:10px;font-size:15px}.latest summary{text-align:center;cursor:pointer;padding:4px}.latest .sectionhead{margin-top:16px}
 #connection{background:none;color:#edd6bf}#setup{margin-top:12px}
 #notice{margin:0 0 10px;text-align:center}#notice:empty{display:none}
@@ -153,6 +159,93 @@ function summary(id,msg){
  b.textContent=m[1];t.textContent=m[2].replace(" plus "," +").replace(", logged at "," · ").replace(" today.","");
  o.append(b,isBG?" mg/dL":" units",t);if(!isBG)elapsed()
 }
+let weekRevision=0;
+function clearWeek(){
+ weekRevision++;
+ $("weekData").replaceChildren();
+ $("weekState").textContent="";
+}
+function element(tag,text,cls){
+ const el=document.createElement(tag);
+ if(text!==undefined)el.textContent=text;
+ if(cls)el.className=cls;
+ return el;
+}
+function weekChart(days){
+ const wrap=element("div",undefined,"weekChart");
+ const values=days.flatMap(d=>d.missing?[]:["am","pm"].map(k=>Number(d.cycles[k].glucose))).filter(n=>Number.isSafeInteger(n)&&n>0);
+ if(!values.length)return element("p","No numeric pre-shot readings in these seven days.","small");
+ const max=Math.max(...values);
+ const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+ svg.setAttribute("viewBox","0 0 300 130");svg.setAttribute("aria-hidden","true");
+ function draw(tag,attrs,text){
+  const node=document.createElementNS(svg.namespaceURI,tag);
+  for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
+  if(text!==undefined)node.textContent=text;
+  svg.append(node);
+ }
+ for(const y of [12,58,104])draw("line",{x1:37,x2:299,y1:y,y2:y,stroke:"#925e76"});
+ draw("text",{x:0,y:16},String(max));draw("text",{x:0,y:108},"0");
+ days.slice().reverse().forEach((d,j)=>{
+  const x=57+j*37;
+  draw("text",{x,y:124,"text-anchor":"middle"},String(Number(d.date.slice(-2))));
+  if(d.missing)return;
+  for(const k of ["am","pm"]){
+   const n=Number(d.cycles[k].glucose);
+   if(!Number.isSafeInteger(n)||n<=0)continue;
+   const y=104-92*n/max;
+   if(k==="am")draw("circle",{cx:x-5,cy:y,r:4,fill:"#ffd58b"});
+   else draw("rect",{x:x+1,y:y-4,width:8,height:8,fill:"#f3b9cc"});
+  }
+ });
+ wrap.append(element("h3","Pre-shot glucose"),element("p","● Morning   ■ Evening   ·   mg/dL","legend"),svg);
+ return wrap;
+}
+function dayText(d){
+ if(d.missing)return "Sheet row unavailable";
+ return ["am","pm"].map(k=>{
+   const c=d.cycles[k];
+   const dose=c.dose.trim(),clock=c.time.trim();
+   const skip=/^skip$/i.test(dose)||dose==="0";
+   const shot=skip&&!clock?"Skipped":!dose&&!clock?"—":
+     !skip&&Number(dose)>0&&/^(?:0?[1-9]|1[0-2]):[0-5][0-9](?::[0-5][0-9])? [ap]m$/i.test(clock)&&clock.toLowerCase().endsWith(k)?dose+" units at "+clock:"Check sheet";
+   const items=c.readings.map((v,j)=>v?"+"+(j+1)+"  "+v:"").filter(Boolean);
+   return k.toUpperCase()+" pre-shot "+(c.glucose||"—")+"   ·   Insulin "+shot+(items.length?" · "+items.join(" · "):"");
+ }).join(String.fromCharCode(10));
+}
+async function loadWeek(){
+ clearWeek();
+ if(!$("week").open||!config||document.hidden)return;
+ const version=weekRevision,day=clockDay();
+ $("weekState").textContent="Reading the sheet…";
+ try{
+  const r=await request("care_week");
+  if(version!==weekRevision)return;
+  if(!r.success||r.date!==day||day!==clockDay())throw Error();
+  const box=$("weekData");
+  box.append(weekChart(r.days),element("p","Sheet dates, newest first. A dash means there’s no entry. Overnight readings stay with the evening cycle.","small"));
+  for(const d of r.days){
+   const name=new Date(d.date+"T12:00:00Z").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"});
+   const row=element("div",undefined,"weekRow");
+   row.append(element("strong",name),element("p",dayText(d)));
+   if(d.date===day&&r.remarks)row.append(element("strong","Today’s remarks"),element("p",r.remarks));
+   box.append(row);
+  }
+  $("weekState").textContent="";
+ }catch{
+  if(version===weekRevision)$("weekState").textContent="Recent entries unavailable. Check the spreadsheet.";
+ }
+}
+$("week").addEventListener("toggle",loadWeek);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)clearWeek()});
+for(const btn of document.querySelectorAll("#topics button")){
+ btn.onclick=()=>{
+  const input=$("remark");
+  const next=input.value+(input.value.trim()?String.fromCharCode(10):"")+btn.textContent+": ";
+  if(next.length<=input.maxLength)input.value=next;
+  input.focus();
+ };
+}
 const snapshotKey="croissant.summary.v1";
 let scope="";
 function invalidate(){try{sessionStorage.removeItem(snapshotKey)}catch{}}
@@ -173,6 +266,7 @@ async function refresh(){
  try{await refreshInside()}finally{setBusy(false)}
 }
 async function refreshInside(){
+ clearWeek();
  const day=clockDay(), start=Date.now(), old=cached();
  const stamp=old?new Date(old.at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/Los_Angeles"}):"";
  const notice=$("notice");
@@ -209,6 +303,7 @@ async function refreshInside(){
  if(scope&&fresh&&(today||g.success||i.success)){
   try{sessionStorage.setItem(snapshotKey,JSON.stringify(snapshot))}catch{}
  }
+ if($("week").open)loadWeek();
  notice.textContent=!today?(/^Unknown action/i.test(r.message)?"Update Apps Script to enable today’s entries.":"Couldn’t verify today’s entries.")+" Check the sheet before logging.":!g.success||!i.success?"Some records couldn’t be verified. Check the sheet.":"";
 }
 $("settingsBtn").addEventListener("click",()=>{$("setup").hidden=!$("setup").hidden;if(!$("setup").hidden&&config){$("endpoint").value="";$("token").value="";$("token").placeholder="Enter token to reconnect"}});
@@ -216,7 +311,7 @@ $("forgetBtn").addEventListener("click",async()=>{
  if(!confirm("Remove the saved connection across your devices?"))return;
  setBusy(true);
  try{await request("disconnect",undefined,true)}catch(e){setStatus($("setupStatus"),e.message,false);return}finally{setBusy(false)}
-try{localStorage.removeItem(key)}catch{}invalidate();scope="";config=null;pendingRemark=null;$("today").textContent="";$("connectForm").reset();$("lastGlucose").textContent="Glucose: not loaded";$("lastInsulin").textContent="Insulin: not loaded";document.querySelectorAll(".entry").forEach(f=>{f.reset();f.querySelector(".status").textContent=""});setStatus($("setupStatus"),"Connection removed from your account.",true);render()});
+try{localStorage.removeItem(key)}catch{}clearWeek();invalidate();scope="";config=null;pendingRemark=null;$("today").textContent="";$("connectForm").reset();$("lastGlucose").textContent="Glucose: not loaded";$("lastInsulin").textContent="Insulin: not loaded";document.querySelectorAll(".entry").forEach(f=>{f.reset();f.querySelector(".status").textContent=""});setStatus($("setupStatus"),"Connection removed from your account.",true);render()});
 $("connectForm").addEventListener("submit",async e=>{e.preventDefault();if(busy)return;const endpoint=$("endpoint").value.trim(),token=$("token").value.trim();if(!validateEndpoint(endpoint)||!token){setStatus($("setupStatus"),"Enter a valid Google Apps Script /exec URL and token.",false);return}setBusy(true);setStatus($("setupStatus"),"Checking connection…",true);try{const candidate={endpoint,token};const result=await request("connect",undefined,candidate);if(!result.success&&!/^No glucose entries found\\./.test(result.message)){setStatus($("setupStatus"),result.message,false);return}invalidate();scope=result.scope||"";pendingRemark=null;config=true;$("endpoint").value="";$("setupStatus").textContent="";$("token").value="";render();await refreshInside()}catch(e){setStatus($("setupStatus"),e.message,false)}finally{setBusy(false)}});
 function confirmDose(cycle,value){return new Promise(resolve=>{const d=$("confirm");$("confirmText").textContent="Record "+value+" units of "+cycle+" insulin, given now?";d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal()})}
 function confirmMid(message){return new Promise(resolve=>{const d=$("midConfirm");$("midConfirmText").textContent=message;d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal()})}
@@ -239,8 +334,8 @@ document.querySelectorAll(".entry").forEach(form=>form.addEventListener("submit"
    if(typeof preview.measured_at!=="string"||typeof preview.confirmation!=="string"){setStatus(status,"The script did not return a valid preview. Nothing was committed.",false);return}
    if(!(await confirmMid(preview.message))){setStatus(status,"Canceled. No reading saved.",true);return}
    setStatus(status,"Saving…",true);
-   invalidate();r=await request(action,value,config,{stage:"commit",measured_at:preview.measured_at,confirmation:preview.confirmation});
-  }else{setStatus(status,"Saving…",true);if(remark){
+   clearWeek();invalidate();r=await request(action,value,config,{stage:"commit",measured_at:preview.measured_at,confirmation:preview.confirmation});
+  }else{clearWeek();setStatus(status,"Saving…",true);if(remark){
     if(!pendingRemark||pendingRemark.value!==value)pendingRemark={value,id:crypto.randomUUID()};
     r=await request(action,value,config,{request_id:pendingRemark.id});
     if(r.success)pendingRemark=null;
@@ -249,7 +344,7 @@ document.querySelectorAll(".entry").forEach(form=>form.addEventListener("submit"
   setStatus(status,r.message,r.success);
   if(r.success&&form.closest(".cycle"))$("receipt").textContent=r.message;if(r.success||(!remark&&r.already_recorded)){input.value="";if(!remark)await refreshInside()}
  }catch(e){setStatus(status,e.message+" Check the sheet before retrying.",false)}
- finally{input.disabled=false;setBusy(false)}
+ finally{input.disabled=false;setBusy(false);if($("week").open&&!$("weekState").textContent&&!$("weekData").childElementCount)loadWeek()}
 }));
 $("refresh").addEventListener("click",refresh);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&config&&!busy)refresh()});restore();setInterval(()=>{if(currentDay!==clockDay()&&!busy){currentDay=clockDay();$("doseStat").textContent="…";$("bgStat").textContent="…";$("receipt").textContent="";showCycles(null);refresh()}else elapsed();$("date").textContent=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"long",month:"long",day:"numeric"}).format(new Date())},30000);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
@@ -262,7 +357,7 @@ const json=(obj,status=200)=>respond(JSON.stringify(obj),"application/json; char
 const err=(message,status=400)=>json({success:false,message},status);
 function endpoint(value){try{const u=new URL(value);return u.origin==="https://script.google.com"&&!u.username&&!u.password&&!u.search&&!u.hash&&/^\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u.pathname)?u:null}catch{return null}}
 const writes=new Set(["am_preshot","pm_preshot","am_insulin","pm_insulin","mid_cycle","remarks"]);
-const reads=new Set(["last_glucose","last_insulin","today"]);
+const reads=new Set(["last_glucose","last_insulin","today","care_week"]);
 function validPreview(p){
  return typeof p.measured_at==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(p.measured_at)&&Number.isFinite(Date.parse(p.measured_at))&&typeof p.confirmation==="string"&&/^[A-Za-z0-9_-]{43}=?$/.test(p.confirmation);
 }
@@ -289,6 +384,16 @@ async function vault(env,user){
     },
     remove:()=>env.BUCKET.delete(name)
   };
+}
+function projectCycles(source){
+ const cycles={};
+ for(const k of ["am","pm"]){
+   const {glucose,dose,time,readings}=source[k];
+   if(!Array.isArray(readings)||readings.length!==11||
+      ![glucose,dose,time,...readings].every(v=>typeof v==="string"))throw Error();
+   cycles[k]={glucose,dose,time,readings};
+ }
+ return cycles;
 }
 async function proxy(request,env){
   if(!request.headers.get("oai-authenticated-user-id"))return err("Sign in to open your private logger.",401);
@@ -349,21 +454,25 @@ async function proxy(request,env){
       result.measured_at=r.measured_at;result.confirmation=r.confirmation;
     }
     if(p.action==="today"&&r.success){
-      result.date=r.date;result.cycles={};
+      result.date=r.date;
+      result.cycles=projectCycles(r.cycles);
       for(const field of ["glucose","insulin"]){
         const summary=r[field];
         if(typeof summary?.success==="boolean"&&typeof summary.message==="string"){
           result[field]={success:summary.success,message:summary.message.slice(0,2000)};
         }
       }
-      for(const k of ["am","pm"]){
-        const {glucose,dose,time,readings}=r.cycles[k];
-        if(!Array.isArray(readings)||readings.length!==11||
-           ![glucose,dose,time,...readings].every(v=>typeof v==="string")){
-          return err("Incomplete sheet response. Check the sheet.",502);
-        }
-        result.cycles[k]={glucose,dose,time,readings};
-      }
+    }
+    if(p.action==="care_week"&&r.success){
+      if(!Array.isArray(r.days)||r.days.length!==7||typeof r.remarks!=="string"||r.remarks.length>50000||
+         !/^\d{4}-\d{2}-\d{2}$/.test(r.date))return err("Incomplete week.",502);
+      result.date=r.date;
+      result.days=r.days.map((d,n)=>{
+        const date=new Date(Date.parse(r.date+"T12:00:00Z")-n*86400000).toISOString().slice(0,10);
+        if(d.date!==date)throw Error();
+        return d.missing===true?{date,missing:true}:{date,cycles:projectCycles(d.cycles)};
+      });
+      result.remarks=r.remarks;
     }
     return json(result);
   }catch{return err("Could not verify the Apps Script response. Check the sheet before retrying.",502)}

@@ -97,3 +97,9 @@ Use Node.js 22+ and [enable the Apps Script API](https://script.google.com/home/
 3. Run `npm run clasp:deployments` and identify the existing web app deployment ID from its /exec URL.
 4. For an authorized release, run `npm run clasp:push`. After a successful push, verify the remote code matches the reviewed revision. Run `npm run clasp:deploy -- EXISTING_DEPLOYMENT_ID` with the actual ID. This versions the remote project and preserves the URL. Both commands run local tests first.
 5. Check `last_glucose` from each client. To roll back, edit the same deployment in Manage deployments and choose the previous version. The PWA is released separately.
+
+## Reviewing recent care
+
+Open **Past 7 days** to request the private PWA-only `care_week` view. Dots and squares show recorded morning and evening pre-shot glucose by sheet date. Missing readings leave gaps. Daily rows include insulin entries and mid-cycle readings in cycle order. A dash means the cell is empty. Confirm ambiguous records in the sheet.
+
+Today's remarks appear as plain text in the expanded view. The weekly response stays out of the session cache. Under **Add a remark**, tap a topic to insert an editable label. Enter the details yourself and review them before saving. Medication prompts never create an insulin entry or infer administration.
