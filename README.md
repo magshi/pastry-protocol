@@ -20,7 +20,7 @@ Name each annual tab by year (for example, `2026`). Use row 6 for headers and st
 
 ## Connect the private app
 
-Open the private Site in Safari, sign in and choose Share → Add to Home Screen. The Settings panel shows connection health, the last eight deployment ID characters and the last successful refresh since launch. Refresh reads the sheet. Credentials cannot be entered or removed in the browser.
+Open the private Site in Safari, sign in and choose Share → Add to Home Screen. The Settings panel shows connection health, the last eight deployment ID characters and the last successful refresh since launch. Refresh reads the sheet. The dashboard cannot change credentials. For a one-time upgrade of an existing encrypted connection, open `/setup-history` on the private Site and enter the separate 64-character hexadecimal PWA_TOKEN directly there. The server verifies seven-day history at the saved endpoint before conditionally replacing the encrypted connection. Setup closes after success. Reload existing tabs. This leaves Siri credentials unchanged.
 
 Keep the Site owner-only. Existing users retain their encrypted R2 connection. Preserve BUCKET and CONNECTION_KEY across releases. For a fresh installation or to replace the saved connection, set all three private runtime values together: PWA_OWNER_ID (the authenticated Sites user ID), PWA_EXEC_URL (the existing Apps Script web app URL) and PWA_TOKEN (matching the Script Property). This override only serves that identity. Removing all three restores the prior encrypted connection if it exists. Revoke obsolete tokens in Apps Script.
 

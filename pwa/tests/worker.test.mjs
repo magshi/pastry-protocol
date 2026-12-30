@@ -196,3 +196,52 @@ test('dashboard reserves the full portrait including the bottom of the oval',asy
  assert.equal(jpeg.readUInt16BE(frame+5),640);
  assert.equal(jpeg.readUInt16BE(frame+7),710);
 });
+
+test('one-time history setup checks the saved endpoint and stores only a verified encrypted replacement',async()=>{
+ const oldFetch=globalThis.fetch;
+ let bytes=new Uint8Array([...iv,...new Uint8Array(cipher)]),writes=0,calls=0,conflict=false;
+ const local={...env,BUCKET:{
+  async get(k){return k===name?{etag:'version',arrayBuffer:async()=>bytes.buffer}:null},
+  async put(k,data,options){
+   assert.equal(k,name);assert.deepEqual(options,{onlyIf:{etagMatches:'version'}});
+   if(conflict)return null;
+   bytes=data;writes++;return {etag:'next'};
+  }
+ }};
+ const candidate='ca'.repeat(32);
+ const setup=(body,headers={},cfg=local)=>app.fetch(new Request(origin+'/setup-history',{
+  method:body?'POST':'GET',headers:{Origin:origin,'Content-Type':'application/json','oai-authenticated-user-id':'mock-owner',...headers},
+  body:body&&JSON.stringify(body)
+ }),cfg);
+ const page=await setup();
+ assert.equal(page.headers.get('Cache-Control'),'no-store');
+ assert.match(await page.text(),/Verify and save/);
+ const script=await (await worker.fetch(new Request(origin+'/setup-history.js'))).text();
+ new vm.Script(script);
+ assert.doesNotMatch(script,/localStorage|sessionStorage|console[.]|indexedDB/);
+ try{
+  const days=Array.from({length:7},(_,n)=>({date:'2026-12-'+(30-n),missing:true}));
+  globalThis.fetch=async(url,opts)=>{
+   calls++;assert.equal(url,endpoint);
+   const data=JSON.parse(opts.body);assert.equal(data.action,'care_week');
+   return Response.json(data.token===candidate?{success:true,message:'ok',date:days[0].date,days,remarks:'private'}:{success:false,message:'private'});
+  };
+  assert.equal((await setup({candidate},{Origin:'https://other.example'})).status,403);
+  assert.equal((await setup({candidate},{'oai-authenticated-user-id':''})).status,401);
+  assert.equal((await setup({candidate},{'oai-authenticated-user-id':'other'})).status,409);
+  assert.equal((await setup({candidate},{},{...local,PWA_OWNER_ID:'owner'})).status,409);
+  assert.equal((await setup({candidate,endpoint})).status,400);
+  assert.equal(calls,0);
+  const denied=await setup({candidate:'ab'.repeat(32)});
+  assert.equal(denied.status,422);assert.ok(!(await denied.text()).includes('private'));
+  conflict=true;assert.equal((await setup({candidate})).status,409);
+  assert.equal(writes,0);
+  conflict=false;assert.deepEqual(await (await setup({candidate})).json(),{success:true});
+  assert.ok(!Buffer.from(bytes).includes(candidate));
+  assert.equal((await setup()).status,409);
+  assert.equal((await setup({candidate})).status,409);
+  assert.equal(writes,1);
+  assert.equal((await app.fetch(req({action:'care_week',scope}),local)).status,409);
+  assert.equal((await (await app.fetch(req({action:'care_week'}),local)).json()).success,true);
+ }finally{globalThis.fetch=oldFetch}
+});
