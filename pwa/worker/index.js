@@ -14,6 +14,14 @@ const sprig = `<div class="sprig" aria-hidden="true">
 <path fill="#9c986e" d="M22 15Q9 14 4 8Q18 8 22 15M25 15Q19 24 6 24Q15 17 25 15M54 17Q58 6 65 4Q63 13 54 17M75 10Q79 16 84 15Q80 11 75 10"/>
 <g fill="#edd6ad"><circle cx="28" cy="5" r="1.9"/><circle cx="21" cy="10" r="1.55"/><circle cx="68" cy="4" r="1.7"/><circle cx="94" cy="8" r="2"/><circle cx="88" cy="17" r="1.8"/></g>
 </svg></div>`;
+const rule = '<div class="hairline" aria-hidden="true"></div>';
+const stem = `<div class="accent stem" aria-hidden="true">
+<svg viewBox="0 0 48 14" fill="currentColor">
+<path d="M1 10Q23 12 41 5" fill="none" stroke="currentColor" stroke-width=".8"/>
+<path d="M18 10Q9 10 6 4Q15 4 18 10M24 9Q19 13 13 13Q17 9 24 9M32 8Q24 8 21 1Q29 2 32 8M35 7Q40 1 47 2Q44 6 35 7"/>
+</svg></div>`;
+const sparkle = `<div class="accent sparkle" aria-hidden="true">
+<svg viewBox="0 0 10 12" fill="currentColor"><path d="M5 0Q5.5 5.5 10 6Q5.5 6.5 5 12Q4.5 6.5 0 6Q4.5 5.5 5 0"/></svg></div>`;
 const html = `<!doctype html>
 <html lang="en" data-period="PERIOD"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="PAPER"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" crossorigin="use-credentials" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/portrait-192.png"><link rel="icon" type="image/png" sizes="64x64" href="/croissant.png"><link rel="stylesheet" href="/style.css"><title>Croissant</title></head>
 <body><main>
@@ -21,24 +29,24 @@ const html = `<!doctype html>
 <div class="journalTitle"><h1>Croissant</h1><div class="dayline"><span id="date"></span></div></div><button class="gear" id="settingsBtn" aria-label="Settings" title="Settings"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2 3.5-2 1.8v5l2 1.8-2 3.5-2.4-1.3-2 .9L14 22h-4l-.6-2.6-2-.9L5 19.8l-2-3.5 2-1.8v-5L3 7.7l2-3.5 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.5"/></svg></button><span id="spinner" aria-label="Syncing" role="status"></span></header>
 ${sprig}
 <dialog id="setup" class="sheet" aria-labelledby="stitle"><div class="sectionhead"><h2 id="stitle">Settings</h2><button id="done">Done</button></div>
-<div class="vialSection">${sprig}<p id="vial" hidden></p>${sprig}</div><h3>Sheet connection</h3><p id="connection">Checking connection…</p>
+<div class="vialSection">${rule}<p id="vial" hidden></p>${rule}</div><h3>Sheet connection</h3><p id="connection">Checking connection…</p>
 <p id="setupStatus" role="status"></p><p class="small" id="lastSync">No successful sync this session.</p>
 <!--sheet-link-->
 <button type="button" class="secondary" id="syncBtn">Refresh</button><p class="small">Log insulin only after giving it. The sheet records the current time. Nothing is queued offline.</p><p class="small">This browser remembers today’s dashboard for faster reopening. Saved readings are unverified until the sheet refreshes.</p><button type="button" id="clearSaved" class="secondary">Clear saved dashboard</button></dialog><p id="offline" role="status" hidden>Sheet unavailable. Open Settings to refresh.</p>
 <section id="log" hidden><section class="panel stats"><div>Last glucose<output id="bgStat">…</output></div><div>Last insulin<output id="doseStat">…</output></div></section><div class="status ok" role="status" id="receipt"></div><div id="sync"><p id="notice" role="status"></p><div id="retryActions" hidden><span id="sheetSlot"></span><button id="retry" type="button">Retry</button></div></div>
-${sprig}<div class="cycle am"><div class="cycleheader"><span class="cycleicon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><circle cx="20" cy="20" r="8.4"/><g transform="rotate(0 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(45 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(90 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(135 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(180 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(225 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(270 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(315 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g></svg></span><h3>Morning</h3></div><form data-action="am_preshot" class="entry"><label for="amBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="amBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><form data-action="am_insulin" class="entry"><label for="amDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="amDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
-${sprig}<div class="cycle pm"><div class="cycleheader"><span class="cycleicon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><path d="M20 4.5A15.6 15.6 0 1 0 35.5 23C23 31 10 16 20 4.5Z"/><g fill="currentColor" stroke="none"><path d="M28 4q.5 7 5 7-4.5 0-5 7-.5-7-5-7 4.5 0 5-7M36 13q.3 4 3 4-2.7 0-3 4-.3-4-3-4 2.7 0 3-4"/><circle cx="22" cy="18" r="1"/></g></svg></span><h3>Evening</h3></div><form data-action="pm_preshot" class="entry"><label for="pmBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="pmBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><form data-action="pm_insulin" class="entry"><label for="pmDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="pmDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
-${sprig}<div class="actions"><button id="openmid"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12ZM8.5 14q0 3 3 3.5"/></svg> Log mid-cycle</button><button id="opennote"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/></svg> Add remark</button></div>
+${rule}<div class="cycle am"><div class="cycleheader"><span class="cycleicon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><circle cx="20" cy="20" r="8.4"/><g transform="rotate(0 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(45 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(90 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(135 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(180 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(225 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(270 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(315 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g></svg></span><h3>Morning</h3></div><form data-action="am_preshot" class="entry"><label for="amBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="amBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><form data-action="am_insulin" class="entry"><label for="amDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="amDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
+${stem}<div class="cycle pm"><div class="cycleheader"><span class="cycleicon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><path d="M20 4.5A15.6 15.6 0 1 0 35.5 23C23 31 10 16 20 4.5Z"/><g fill="currentColor" stroke="none"><path d="M28 4q.5 7 5 7-4.5 0-5 7-.5-7-5-7 4.5 0 5-7M36 13q.3 4 3 4-2.7 0-3 4-.3-4-3-4 2.7 0 3-4"/><circle cx="22" cy="18" r="1"/></g></svg></span><h3>Evening</h3></div><form data-action="pm_preshot" class="entry"><label for="pmBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="pmBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><form data-action="pm_insulin" class="entry"><label for="pmDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="pmDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
+${sparkle}<div class="actions"><button id="openmid"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12ZM8.5 14q0 3 3 3.5"/></svg> Log mid-cycle</button><button id="opennote"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/></svg> Add remark</button></div>
 <section class="panel mid"><div class="cycleheader"><span class="cycleicon">◷</span><h3>Mid-cycle glucose</h3></div><form data-action="mid_cycle" class="entry"><label for="midBg">Glucose reading</label><div class="fieldrow"><div class="field"><input id="midBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Preview</button></div><p class="small hint">Uses the last recorded shot to find the right +hour column.</p><p class="status" role="status"></p></form></section>
 <section class="panel remarks"><h2>Remarks</h2><form data-action="remarks" class="entry"><label for="remark">Add a note</label><div id="topics" aria-label="Remark prompts"><button type="button">Appetite</button><button type="button">Medication</button><button type="button">Stool</button><button type="button">Ketones</button></div><textarea id="remark" rows="3" maxlength="2000" placeholder="Appetite, medication, symptoms…" required></textarea><button class="primary" type="submit">Save remark</button><p class="small hint">Appends a timestamped note to today's remarks.</p><p class="status" role="status"></p></form></section>
-${sprig}<details id="week" class="panel latest"><summary>Glucose history</summary><div id="range"><button type="button" aria-pressed="true">7 days</button><button type="button" aria-pressed="false">14 days</button></div>${sprig}<p id="weekState" role="status"></p><div id="weekData"></div></details>${sprig}<details class="panel latest"><summary>Today’s entries</summary><h2>On the sheet today</h2><p id="today" role="status"></p><div class="sectionhead"><h2>Latest records</h2><button class="secondary" id="refresh">Refresh</button></div><p id="lastGlucose">Glucose: not loaded</p><p id="lastInsulin">Insulin: not loaded</p><p class="small">Records may be stale. Check the sheet or your own administration records before making treatment decisions.</p></details>${sprig}
+${rule}<details id="week" class="panel latest"><summary>Glucose history</summary><div id="range"><button type="button" aria-pressed="true">7 days</button><button type="button" aria-pressed="false">14 days</button></div>${rule}<p id="weekState" role="status"></p><div id="weekData"></div></details>${rule}<details class="panel latest"><summary>Today’s entries</summary><h2>On the sheet today</h2><p id="today" role="status"></p><div class="sectionhead"><h2>Latest records</h2><button class="secondary" id="refresh">Refresh</button></div><p id="lastGlucose">Glucose: not loaded</p><p id="lastInsulin">Insulin: not loaded</p><p class="small">Records may be stale. Check the sheet or your own administration records before making treatment decisions.</p></details>${rule}
 </section>
 </main>
 <dialog id="confirm"><form method="dialog"><h2>Confirm insulin record</h2><p id="confirmText"></p><p class="small">Only confirm if you have already given this exact dose to Croissant.</p><div class="buttonrow"><button class="secondary" value="cancel">Cancel</button><button class="primary" value="confirm">Yes, already given</button></div></form></dialog>
 <dialog id="midConfirm" aria-labelledby="midConfirmTitle"><h2 id="midConfirmTitle">Confirm glucose record</h2><p id="midConfirmText"></p><div class="buttonrow"><button type="button" class="secondary" id="midCancel">Cancel</button><button type="button" class="primary" id="midSave">Save reading</button></div></dialog>
 <script src="/app.js" defer></script></body></html>`;
 const css = `:root{
- --paper:#1d101b;--ink:#fff0db;--muted:#d0b5b6;--rose:#f1afb1;--gold:#e3bc7c;
+ --paper:#1d101b;--ink:#fff0db;--muted:#d0b5b6;--rose:#f1afb1;--gold:#d5b887;
  --rule:1px solid #e9c7b737;--column-gap:clamp(12px,5vw,24px);
  color-scheme:dark;color:var(--ink);background:var(--paper);
  font:400 100%/1.35 Baskerville,"Baskerville Old Face",Georgia,"Times New Roman",serif;
@@ -62,12 +70,12 @@ picture{display:grid;place-items:center;aspect-ratio:1;min-width:0;width:110%;ju
 :root[data-period="afternoon"]{--paper:${paper.afternoon}}
 :root[data-period="evening"]{--paper:${paper.evening}}
 :root[data-period="night"]{--paper:${paper.night}}
-[data-period="morning"]{--muted:#e2c8b3;--gold:#f2ca80}
+[data-period="morning"]{--muted:#e2c8b3;--gold:#dfbf8b}
 [data-period="afternoon"]{--muted:#c2d0b9;--rose:#b1e0cf;--panel:#123138}
 [data-period="evening"]{--gold:#ffc2b7}
 [data-period="night"]{--ink:#f5f0e9;--muted:#b2c6de;--gold:#d0ddf2;--rose:#bfd2ff;--panel:#132036}
 [data-period="night"] .sprig svg{filter:grayscale(1) brightness(1.22)}
-[data-period] .sprig:before,[data-period] .sprig:after{border-color:var(--gold);opacity:.42}
+[data-period] .sprig:before,[data-period] .sprig:after{border-color:var(--gold);opacity:.3}
 .dayline{color:var(--gold)}
 .journalTitle{padding-right:34px}
 h1{font-size:clamp(1.9rem,9.8vw,3rem);font-style:italic;font-weight:400;line-height:1.08;letter-spacing:-.036em}
@@ -88,14 +96,17 @@ h1{font-size:clamp(1.9rem,9.8vw,3rem);font-style:italic;font-weight:400;line-hei
 .stats .clock{display:flex;flex-wrap:wrap;column-gap:.25em;align-items:baseline}
 .age{white-space:nowrap}
 .age:not(:empty):before{content:"· "}
-/* The smaller sprigs occupy the gaps between rows, outside the tap targets. */
-#log .sprig,.vialSection .sprig{gap:7px;height:1px;margin:0;pointer-events:none}
-#log .sprig svg,.vialSection .sprig svg{width:42px;height:11px;opacity:.88}
-#log .sprig:nth-child(even) svg,.vialSection .sprig:last-child svg{transform:scaleX(-1)}
+/* Keep ornamentation in the space between touch targets. */
+.hairline,.accent{height:1px;pointer-events:none}
+.hairline,.accent::before,.accent::after{background:currentColor;color:var(--muted);opacity:.22}
+.accent{display:flex;align-items:center;gap:8px;color:var(--gold)}
+.accent::before,.accent::after{content:"";height:1px;flex:1}
+.stem svg{width:39px;opacity:.74}
+.sparkle svg{width:8px;opacity:.8}
 .vialSection:has(#vial[hidden]){display:none}
 .vialSection{margin:8px 0 16px}
-#weekData .sprig{margin:6px 0}
-#range + .sprig{margin:10px 0 16px}
+#weekData .hairline{margin:6px 0}
+#range + .hairline{margin:10px 0 16px}
 .cycle{padding:clamp(8px,calc(5svh - 28px),15px) 0}
 .cycleheader,.sectionhead,.actions button,.field,.buttonrow,#retryActions,#topics{display:flex;align-items:center;gap:10px}
 .cycleheader{margin-bottom:4px}
@@ -451,7 +462,7 @@ async function loadWeek(){
    const row=element("div",undefined,"weekRow");
    row.append(element("strong",name),element("p",dayText(d)));
    if(d.date===day&&r.remarks)row.append(element("strong","Today’s remarks"),element("p",r.remarks));
-   box.append(document.querySelector(".sprig").cloneNode(true),row);
+   box.append(document.querySelector("#range + .hairline").cloneNode(true),row);
   }
   $("weekState").textContent=r.days.length<period?"Showing 7 days. Update Apps Script for 14 days.":"";
   if(r.days.length<period){
