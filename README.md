@@ -22,7 +22,10 @@ Name each annual tab by year (for example, `2026`). Use row 6 for headers and st
 
 Open the private Site in Safari, sign in and choose Share → Add to Home Screen. The Settings panel shows connection health, the last eight deployment ID characters and the last successful refresh since launch. Refresh reads the sheet. Credentials cannot be entered or removed in the browser.
 
-Keep the Site owner-only. Existing users retain their encrypted R2 connection. Preserve BUCKET and CONNECTION_KEY across releases. For a fresh installation or to replace the saved connection, set all three private runtime values together: PWA_OWNER_ID (the authenticated Sites user ID), PWA_EXEC_URL (the existing Apps Script web app URL) and PWA_TOKEN (matching the Script Property). This override only serves that identity. Removing all three restores the prior encrypted connection if it exists. Revoke obsolete tokens in Apps Script.
+Keep the Site owner-only. Preserve `BUCKET` and `CONNECTION_KEY` across releases.
+
+- **One existing encrypted connection** — In Site settings → Environment variables, add only `PWA_TOKEN` with **Secret** enabled. Match the Apps Script property, deploy the updated frontend with that environment, then reopen the app and check Glucose history. The signed-in user must own the only saved connection. The app uses its saved URL and leaves the encrypted record untouched. An invalid secret does not trigger a retry with the old token. Removing the variable and redeploying restores the saved token if still valid. Leave `API_TOKEN` in Apps Script while Siri depends on it.
+- **Fresh installation or explicit override** — Set all three private runtime values together, `PWA_OWNER_ID` (authenticated Sites user ID), `PWA_EXEC_URL` (Apps Script web app URL) and `PWA_TOKEN`. Only the specified user can use this connection. Partial owner or URL configuration blocks access.
 
 The dashboard displays the latest records and today's AM/PM entries. Verified blank fields show **+ Add**. Recorded values replace that action. Open **Today’s entries** for the daily record and **Settings** for sync status and refresh. Tap an empty field to open its entry form. Log shots immediately after giving them. The app never queues offline writes.
 
