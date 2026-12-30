@@ -331,7 +331,16 @@ function overview(ss, now) {
   const date = day(now);
   const row = rows.find(r=>r.date===date);
   if (!row) fail(`No row for ${date}. Check the annual tab.`);
+  const preshotTimes={};
+  for (const [key,c] of Object.entries(CYCLES)) {
+    const value=row.values[c.bg-1];
+    if (!value) continue;
+    const shot=shotTime(date,row.values[c.time-1]);
+    const at=noteTime(row,c.bg,value,now,'preshot',shot,key);
+    if (at) preshotTimes[key]=Utilities.formatDate(at,timezone(),'h:mm a');
+  }
   return todayStatus(row, {
+    preshotTimes,
     glucose: glucoseSummary(rows, now),
     insulin: insulinSummary(rows, now)
   });

@@ -106,3 +106,20 @@ test('a request crossing sheet midnight releases the lock without accessing a ro
  assert.match(result.outcome.message,/date changed/);
  assert.equal(result.released,true);
 });
+test('overview shows a pre-shot time only from a matching note',()=>{
+ const run=context();
+ const times=run(`
+ const date='2026-12-30',at=new Date('2026-12-30T15:24:00Z');
+ day=()=>date;
+ Utilities={formatDate:(d,z,f)=>f==='a'?'AM':'7:24 AM'};
+ const values=Array(31).fill(''),notes=Array(31).fill('');
+ const row={date,values,notes};
+ values[1]='123';values[15]='234';
+ notes[1]=readingNote(row,2,123,at,'preshot');
+ history=()=>[row];
+ const now=new Date('2026-12-30T17:00:00Z');
+ const first=overview({},now).preshotTimes;
+ values[1]='124';
+ [first,overview({},now).preshotTimes]`);
+ assert.deepEqual(Array.from(times),[{am:'7:24 AM'},{}]);
+});

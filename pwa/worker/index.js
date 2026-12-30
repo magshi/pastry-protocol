@@ -1,10 +1,10 @@
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#280921"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/portrait-192.png"><link rel="icon" href="/portrait-192.png"><link rel="stylesheet" href="/style.css"><title>Croissant</title></head>
 <body><main>
-<header><img src="/hero.jpg" alt="Illustrated portrait of Croissant"><h1>Croissant</h1><button class="gear" id="settingsBtn" aria-label="Connection settings" title="Connection settings">⚙</button></header>
+<header><img src="/hero.jpg" alt="Illustrated portrait of Croissant"><h1>Croissant</h1><button class="gear" id="settingsBtn" aria-label="Connection settings" title="Connection settings"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2 3.5-2 1.8v5l2 1.8-2 3.5-2.4-1.3-2 .9L14 22h-4l-.6-2.6-2-.9L5 19.8l-2-3.5 2-1.8v-5L3 7.7l2-3.5 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.5"/></svg></button></header>
 <div class="dayline"><span id="date"></span></div>
 <section id="setup" class="panel" hidden><h2>Sheet connection</h2><span id="connection"></span><p>Enter your Apps Script URL and PWA token once.</p><form id="connectForm"><label for="endpoint">Apps Script /exec URL</label><input id="endpoint" type="url" placeholder="https://script.google.com/macros/s/…/exec" required autocomplete="off" autocapitalize="none" spellcheck="false"><label for="token">API token</label><input id="token" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false"><p class="small">Saved encrypted on the server for your signed-in account.</p><div class="buttonrow"><button type="submit" id="connectBtn" class="primary">Test &amp; save</button><button type="button" class="secondary" id="forgetBtn">Forget connection</button></div><p class="status" id="setupStatus" role="status"></p></form></section>
-<section id="log" hidden><section class="panel stats"><div>Last glucose<output id="bgStat">…</output></div><div>Last insulin<output id="doseStat">…</output></div></section><div class="status ok" role="status" id="receipt"></div><p id="notice" role="status"></p>
+<section id="log" hidden><section class="panel stats"><div>Last glucose<output id="bgStat">…</output></div><div>Last insulin<output id="doseStat">…</output></div></section><div class="status ok" role="status" id="receipt"></div><div id="sync"><p id="notice" role="status"></p><div id="retryActions" hidden><span id="sheetSlot"></span><button id="retry" type="button">Retry</button></div></div>
 <div class="cycle am"><div class="cycleheader"><span class="cycleicon">☀</span><h3>Morning (AM)</h3></div><form data-action="am_preshot" class="entry"><label for="amBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="amBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="am_insulin" class="entry"><label for="amDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="amDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
 <div class="cycle pm"><div class="cycleheader"><span class="cycleicon">☾</span><h3>Evening (PM)</h3></div><form data-action="pm_preshot" class="entry"><label for="pmBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="pmBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="pm_insulin" class="entry"><label for="pmDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="pmDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
 <button class="primary" id="openmid">+ Mid-cycle reading</button><section class="panel mid"><div class="cycleheader"><span class="cycleicon">◷</span><h3>Mid-cycle glucose</h3></div><form data-action="mid_cycle" class="entry"><label for="midBg">Glucose reading</label><div class="fieldrow"><div class="field"><input id="midBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Preview</button></div><p class="small hint">Uses the last recorded shot to find the right +hour column.</p><p class="status" role="status"></p></form></section>
@@ -33,8 +33,8 @@ h1{font:italic 500 clamp(30px,9vw,42px)/1.1 Georgia,serif;letter-spacing:-1.2px}
 body{background:radial-gradient(ellipse at top,#380b2c,transparent 70%),#27081e;min-height:100vh}
 main{max-width:480px;padding: max(8px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
 header{display:block;position:relative;text-align:center;margin:0}
-header img{display:block;margin:auto;width:min(61vw,25vh,246px);height:auto;mask-image:radial-gradient(ellipse 52% 60%,black 83%,transparent 100%)}
-h1{font:italic 500 clamp(42px,7vh,64px)/1 Georgia,serif;letter-spacing:-2px;margin:-4px 0 5px}
+header img{display:block;margin:auto;width:min(43vw,17vh,170px);height:auto;mask-image:radial-gradient(ellipse 52% 60%,black 83%,transparent 100%)}
+h1{font:italic 500 clamp(35px,5vh,46px)/1 Georgia,serif;letter-spacing:-2px;margin:-4px 0 5px}
 .gear{position:absolute;right:0;top:4px;background:none;color:#f5d9a6;font-size:27px}
 .dayline{justify-content:center;margin:0 0 15px;color:#f9e4d8;font-size:15px}
 .panel,.cycle,dialog{background:#4b2039;color:#fff0de;border:0;border-radius:17px;padding:14px 16px;margin-bottom:12px}
@@ -67,6 +67,17 @@ h3,h2{font:italic 500 25px Georgia,serif;letter-spacing:0}
 .weekRow strong{color:#ffd58b}.weekRow p{line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;margin:4px 0 12px}
 .latest{margin-top:10px;font-size:15px}.latest summary{text-align:center;cursor:pointer;padding:4px}.latest .sectionhead{margin-top:16px}
 #connection{background:none;color:#edd6bf}#setup{margin-top:12px}
+#sync:has(#retryActions:not([hidden])){color:#ffdfa0;background:#513223;border-radius:15px;margin:0 0 12px;padding:12px 12px 2px}
+body:has(#retryActions:not([hidden])) #log>.sheet-link{display:none}
+#retryActions{display:flex;align-items:center;justify-content:center;gap:18px}
+#retry{background:none;color:#ffdf9f;text-decoration:underline;min-height:44px}
+#sync #notice{font-size:14px}#sync:has(#retryActions:not([hidden])) #notice{margin:0}
+.stats .age,.pair small{display:block;color:#e6c6ce;font-size:13px}
+.pair small{margin-top:2px}.pair span{line-height:1.35}
+.gear{display:grid;place-items:center;padding:0;width:44px;height:44px;color:#ffda94}
+.dayline{padding-top:8px;margin-bottom:10px}
+.cycle{padding:11px 14px}.stats{padding:11px 4px}.stats strong{font-size:34px}
+@media(max-height:760px){header img{width:13vh}.cycleheader{margin-bottom:5px}.cycle,.stats{margin-bottom:8px}}
 #notice{margin:0 0 10px;text-align:center}#notice:empty{display:none}
 @media(max-width:355px){.stats strong{font-size:30px}.pair button{font-size:14px}.cycle{padding:12px}}
 `;
@@ -118,46 +129,71 @@ for(const [cls,id] of [["mid","openmid"],["remarks","opennote"]]){
  box.hidden=true;btn.setAttribute("aria-expanded","false");
  btn.onclick=()=>{box.hidden=!box.hidden;btn.setAttribute("aria-expanded",String(!box.hidden));if(!box.hidden)box.querySelector("input,textarea").focus()}
 }
+$("retry").addEventListener("click",refresh);
+const sheetLink=document.querySelector(".sheet-link");
+if(sheetLink)$("sheetSlot").append(sheetLink.cloneNode(true));
 function showCycles(r){
  for(const k of ["am","pm"]){
  const c=r?.cycles?.[k];
- $(k+"tick").textContent=c?.glucose&&((Number(c.dose)>0&&c.time)||c.dose==="SKIP")?"✓":"";
+ const skipped=/^skip$/i.test(c?.dose)||c?.dose==="0";
+ const shot=Number(c?.dose)>0&&/^(?:0?[1-9]|1[0-2]):[0-5][0-9](?::[0-5][0-9])? [AP]M$/i.test(c.time)&&c.time.toLowerCase().endsWith(k);
+ $(k+"tick").textContent=Number(c?.glucose)>0&&(shot||(skipped&&!c.time))?"✓":"";
  for(const j of [0,1]){
  const btn=$(k+j),out=$(k+j+"value");
  const v=j?c?.dose:c?.glucose;
  btn.hidden=!!v||!!(j&&c?.time);out.hidden=!btn.hidden;
  out.textContent="";
  if(btn.hidden){
-   const b=document.createElement("strong");b.textContent=v||"Check sheet";
-   out.append(j?"Insulin ":"Pre-shot ",b,v&&Number(v)>0?(j?" units":" mg/dL"):"");
+   const label=j?(shot?String(Number(v))+" units":skipped&&!c.time?"Skipped":"Check sheet"):v+" mg/dL";
+   const stamp=j?(shot?c.time:"Insulin"):(c.glucoseTime?"Logged "+c.glucoseTime:"Pre-shot");
+   out.append(element("strong",label),element("small",stamp));
    const f=document.querySelector('[data-action="'+k+(j?'_insulin':'_preshot')+'"]');f.hidden=true;btn.setAttribute("aria-expanded","false")
  }
  }
  }
 }
-function elapsed(){
- const t=$("doseStat").querySelector("small");
- if(!t)return;
- const match=$("lastInsulin").textContent.match(/^Last recorded insulin was [0-9.]+ units at ([0-9]+):([0-9]+) (AM|PM) today[.]/);
- if(!match)return;
+function compact(id,msg){
+ const bg=id==="lastGlucose";
+ const m=bg?msg.match(/^(?:Last glucose reading was ([0-9]+) at |Her latest recorded glucose by estimated cycle order was ([0-9]+), )(.+)$/i):
+ msg.match(/^(?:Croissant['’]s )?last (?:recorded )?insulin was ([0-9.]+) units at (.+)$/i);
+ if(!m)return null;
+ const number=bg?m[1]||m[2]:m[1];
+ if(!(Number(number)>0&&Number.isFinite(Number(number))))return null;
+ const raw=bg?m[3]:m[2];
+ const clock=raw.match(/(?:^|logged at )([0-9]{1,2}:[0-9]{2} [AP]M) today[.]$/i);
+ const detail=raw.replace(/Morning pre-shot/i,"AM pre-shot").replace(/Evening pre-shot/i,"PM pre-shot")
+  .replace(" plus "," +").replace(/ today, logged at /,", logged at ").replace(", logged at "," · ")
+  .replace(", around "," · ~").replace(/ today[.]$/,"").replace(/[.]$/,"");
+ return {number:String(Number(number)),detail,clock:clock?.[1]};
+}
+function ageText(clock,now){
+ const m=clock.match(/^([0-9]{1,2}):([0-9]{2}) (AM|PM)$/);
+ if(!m||+m[1]<1||+m[1]>12||+m[2]>59)return "";
  const pac=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hourCycle:"h23",hour:"2-digit",minute:"2-digit",timeZoneName:"shortOffset"});
- const parts=Object.fromEntries(pac.formatToParts(new Date()).map(x=>[x.type,x.value]));
- const minutes=(Number(match[1])%12+(match[3]==="PM"?12:0))*60+Number(match[2]);
- const age=Number(parts.hour)*60+Number(parts.minute)-minutes;
- if(age<0||age>1440)return;
- const earlier=pac.formatToParts(new Date(Date.now()-age*60000)).find(x=>x.type==="timeZoneName");
- if(earlier.value!==parts.timeZoneName)return;
- t.textContent=match[1]+":"+match[2]+" "+match[3]+" · "+(age>=60?Math.floor(age/60)+"h ":"")+(age%60)+"m ago";
+ const parts=t=>Object.fromEntries(pac.formatToParts(t).map(x=>[x.type,x.value]));
+ const p=parts(now),minutes=(Number(m[1])%12+(m[3]==="PM"?12:0))*60+Number(m[2]);
+ const age=Number(p.hour)*60+Number(p.minute)-minutes;
+ if(age<0||parts(now-age*60000).timeZoneName!==p.timeZoneName)return "";
+ // The repeated hour on a fall-back day has two possible timestamps.
+ if(minutes<120&&parts(now-(age-60)*60000).hour===parts(now-age*60000).hour)return "";
+ if(minutes<120&&parts(now-(age+60)*60000).hour===parts(now-age*60000).hour)return "";
+ return age===0?"Just now":(age>=60?Math.floor(age/60)+"h ":"")+age%60+"m ago";
+}
+function elapsed(){
+ for(const node of document.querySelectorAll(".stats [data-clock]")){
+  node.textContent=node.dataset.day===clockDay()?ageText(node.dataset.clock,Date.now()):"";
+ }
 }
 let currentDay=clockDay();
 function summary(id,msg){
- const isBG=id==="lastGlucose",o=$(isBG?"bgStat":"doseStat");
- const m=msg.match(isBG?/^Last glucose reading was ([0-9]+) at (.+)$/:/^Last recorded insulin was ([0-9.]+) units at (.+)$/);
+ const bg=id==="lastGlucose",o=$(bg?"bgStat":"doseStat"),data=compact(id,msg);
  o.textContent="";
- if(!m){o.textContent=msg;return}
- const b=document.createElement("strong"),t=document.createElement("small");
- b.textContent=m[1];t.textContent=m[2].replace(" plus "," +").replace(", logged at "," · ").replace(" today.","");
- o.append(b,isBG?" mg/dL":" units",t);if(!isBG)elapsed()
+ if(!data){o.textContent=msg;return}
+ o.append(element("strong",data.number),bg?" mg/dL":" units",element("small",data.detail));
+ if(data.clock){
+  const age=element("small",ageText(data.clock,Date.now()),"age");
+  age.dataset.clock=data.clock;age.dataset.day=clockDay();o.append(age);
+ }
 }
 let weekRevision=0;
 function clearWeek(){
@@ -270,6 +306,7 @@ async function refreshInside(){
  const day=clockDay(), start=Date.now(), old=cached();
  const stamp=old?new Date(old.at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/Los_Angeles"}):"";
  const notice=$("notice");
+ $("retryActions").hidden=true;
  notice.textContent=old?"Saved view · "+stamp+" PT · Updating…":"Checking the sheet…";
  const ids=["lastGlucose","lastInsulin"];
  for(const id of ids)paint(id,old?.[id]||"…");
@@ -304,7 +341,8 @@ async function refreshInside(){
   try{sessionStorage.setItem(snapshotKey,JSON.stringify(snapshot))}catch{}
  }
  if($("week").open)loadWeek();
- notice.textContent=!today?(/^Unknown action/i.test(r.message)?"Update Apps Script to enable today’s entries.":"Couldn’t verify today’s entries.")+" Check the sheet before logging.":!g.success||!i.success?"Some records couldn’t be verified. Check the sheet.":"";
+ $("retryActions").hidden=!!(today&&g.success&&i.success);
+ notice.textContent=!today?"Couldn’t verify today’s entries. Check the sheet before logging.":!g.success||!i.success?"Some records couldn’t be verified. Check the sheet.":"";
 }
 $("settingsBtn").addEventListener("click",()=>{$("setup").hidden=!$("setup").hidden;if(!$("setup").hidden&&config){$("endpoint").value="";$("token").value="";$("token").placeholder="Enter token to reconnect"}});
 $("forgetBtn").addEventListener("click",async()=>{
@@ -476,6 +514,11 @@ async function proxy(request,env){
     if(p.action==="today"&&r.success){
       result.date=r.date;
       result.cycles=projectCycles(r.cycles);
+      for(const k of ["am","pm"]){
+        const stamp=r.preshotTimes?.[k];
+        if(typeof stamp==="string"&&/^(?:[1-9]|1[0-2]):[0-5][0-9] [AP]M$/.test(stamp))
+          result.cycles[k].glucoseTime=stamp;
+      }
       for(const field of ["glucose","insulin"]){
         const summary=r[field];
         if(typeof summary?.success==="boolean"&&typeof summary.message==="string"){
