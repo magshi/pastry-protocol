@@ -25,7 +25,7 @@ Open the private Site in Safari, sign in and choose Share → Add to Home Screen
 
 Keep the Site owner-only. Existing users retain their encrypted R2 connection. Preserve BUCKET and CONNECTION_KEY across releases. For a fresh installation or to replace the saved connection, set all three private runtime values together: PWA_OWNER_ID (the authenticated Sites user ID), PWA_EXEC_URL (the existing Apps Script web app URL) and PWA_TOKEN (matching the Script Property). This override only serves that identity. Removing all three restores the prior encrypted connection if it exists. Revoke obsolete tokens in Apps Script.
 
-The dashboard displays the latest records and today's AM/PM entries. A checkmark describes sheet data only. Use Sheet details & refresh to review timestamps and status. Log shots immediately after giving them. No offline queue.
+The dashboard displays the latest records and today's AM/PM entries. A checkmark describes sheet data only. Open **Today’s entries** for the daily record and **Settings** for sync status and refresh. Tap an empty field to open its entry form. Log shots immediately after giving them. No offline queue.
 
 ## Shortcuts
 
@@ -100,6 +100,6 @@ Use Node.js 22+ and [enable the Apps Script API](https://script.google.com/home/
 
 ## Reviewing recent care
 
-Open **Past 7 days** to request the private PWA-only `care_week` view. Dots and squares show recorded morning and evening pre-shot glucose by sheet date. Missing readings leave gaps. Daily rows include insulin entries and mid-cycle readings in cycle order. A dash means the cell is empty. Confirm ambiguous records in the sheet.
+Open **Glucose history** and choose 7 or 14 days. Tap a date on the chart to see both pre-shot values. The private PWA-only `care_week` action defaults to seven days. If the app falls back to seven days, deploy the updated `Code.gs` as a new version of your existing Apps Script deployment. Dots and squares show recorded morning and evening pre-shot glucose by sheet date. Missing readings leave gaps. Daily rows include insulin entries and mid-cycle readings in cycle order. A dash means the cell is empty. Confirm ambiguous records in the sheet.
 
 Today's remarks appear as plain text in the expanded view. The weekly response stays out of the session cache. Under **Add a remark**, tap a topic to insert an editable label. Enter the details yourself and review them before saving. Medication prompts never create an insulin entry or infer administration.

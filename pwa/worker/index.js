@@ -2,18 +2,18 @@ const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#280921"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/portrait-192.png"><link rel="icon" href="/portrait-192.png"><link rel="stylesheet" href="/style.css"><title>Croissant</title></head>
 <body><main>
 <header><img src="/hero.jpg" alt="Illustrated portrait of Croissant"><h1>Croissant</h1><button class="gear" id="settingsBtn" aria-label="Connection settings" title="Connection settings"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2 3.5-2 1.8v5l2 1.8-2 3.5-2.4-1.3-2 .9L14 22h-4l-.6-2.6-2-.9L5 19.8l-2-3.5 2-1.8v-5L3 7.7l2-3.5 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.5"/></svg></button></header>
-<div class="dayline"><span id="date"></span></div>
-<section id="setup" class="panel" hidden><h2>Sheet connection</h2>
+<div class="dayline"><span id="date"></span><span id="spinner" aria-label="Syncing" role="status"></span></div>
+<dialog id="setup" class="sheet" aria-labelledby="stitle"><div class="sectionhead"><h2 id="stitle">Sheet connection</h2><button id="done">Done</button></div>
 <p id="connection">Checking connection…</p>
 <p id="setupStatus" role="status"></p><p class="small" id="lastSync">No successful sync this session.</p>
-<button type="button" class="secondary" id="syncBtn">Refresh</button></section>
-<section id="log" hidden><section class="panel stats"><div>Last glucose<output id="bgStat">…</output></div><div>Last insulin<output id="doseStat">…</output></div></section><div class="status ok" role="status" id="receipt"></div><div id="sync"><p id="notice" role="status"></p><div id="retryActions" hidden><span id="sheetSlot"></span><button id="retry" type="button">Retry</button></div></div>
+<button type="button" class="secondary" id="syncBtn">Refresh</button><p class="small">Log insulin only after giving it. The sheet records the current time. Nothing is queued offline.</p></dialog><p id="offline" role="status" hidden>Sheet unavailable. Open Settings to refresh.</p>
+<section id="log" hidden><section class="panel stats"><div><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12ZM8.5 14q0 3 3 3.5"/></svg>Last glucose<output id="bgStat">…</output></div><div><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 22l5-5m-2-2 10-10 4 4-10 10zM13 3l8 8M17 7l4-4m-2-2 4 4M9 11l2 2m1-5 2 2"/></svg>Last insulin<output id="doseStat">…</output></div></section><div class="status ok" role="status" id="receipt"></div><div id="sync"><p id="notice" role="status"></p><div id="retryActions" hidden><span id="sheetSlot"></span><button id="retry" type="button">Retry</button></div></div>
 <div class="cycle am"><div class="cycleheader"><span class="cycleicon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><circle cx="20" cy="20" r="8.4"/><g transform="rotate(0 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(45 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(90 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(135 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(180 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(225 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(270 20 20)"><path d="M20 8V2"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g><g transform="rotate(315 20 20)"><path d="M20 8V4"/><circle transform="rotate(22.5 20 20)" cx="20" cy="6" r=".94" fill="currentColor" stroke="none"/></g></svg></span><h3>Morning (AM)</h3></div><form data-action="am_preshot" class="entry"><label for="amBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="amBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="am_insulin" class="entry"><label for="amDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="amDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
 <div class="cycle pm"><div class="cycleheader"><span class="cycleicon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><path d="M20 4.5A15.6 15.6 0 1 0 35.5 23C23 31 10 16 20 4.5Z"/><g fill="currentColor" stroke="none"><path d="M28 4q.5 7 5 7-4.5 0-5 7-.5-7-5-7 4.5 0 5-7M36 13q.3 4 3 4-2.7 0-3 4-.3-4-3-4 2.7 0 3-4"/><circle cx="22" cy="18" r="1"/></g></svg></span><h3>Evening (PM)</h3></div><form data-action="pm_preshot" class="entry"><label for="pmBg">Pre-shot glucose</label><div class="fieldrow"><div class="field"><input id="pmBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Save</button></div><p class="status" role="status"></p></form><div class="rule"></div><form data-action="pm_insulin" class="entry"><label for="pmDose">Insulin given</label><div class="fieldrow"><div class="field"><input id="pmDose" inputmode="decimal" type="text" placeholder="—" autocomplete="off" required><span>units</span></div><button class="primary" type="submit">Log shot</button></div><p class="status" role="status"></p></form></div>
 <button class="primary" id="openmid">+ Mid-cycle reading</button><section class="panel mid"><div class="cycleheader"><span class="cycleicon">◷</span><h3>Mid-cycle glucose</h3></div><form data-action="mid_cycle" class="entry"><label for="midBg">Glucose reading</label><div class="fieldrow"><div class="field"><input id="midBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Preview</button></div><p class="small hint">Uses the last recorded shot to find the right +hour column.</p><p class="status" role="status"></p></form></section>
-<button id="opennote">✎　Add a remark</button><section class="panel remarks"><h2>Remarks</h2><form data-action="remarks" class="entry"><label for="remark">Add a note</label><div id="topics" aria-label="Remark prompts"><button type="button">Appetite</button><button type="button">Medication</button><button type="button">Stool</button><button type="button">Ketones</button></div><textarea id="remark" rows="3" maxlength="2000" placeholder="Appetite, medication, symptoms…" required></textarea><button class="primary" type="submit">Save remark</button><p class="small hint">Appends a timestamped note to today's remarks.</p><p class="status" role="status"></p></form></section>
-<!--sheet-link--><details id="week" class="panel latest"><summary>Past 7 days</summary><p id="weekState" role="status"></p><div id="weekData"></div></details><details class="panel latest"><summary>Sheet details &amp; refresh</summary><h2>On the sheet today</h2><p id="today" role="status"></p><div class="sectionhead"><h2>Latest records</h2><button class="secondary" id="refresh">Refresh</button></div><p id="lastGlucose">Glucose: not loaded</p><p id="lastInsulin">Insulin: not loaded</p><p class="small">Records may be stale. Check the sheet or your own administration records before making treatment decisions.</p></details>
-<p class="small foot">Log a shot only after giving it. The script records the current time. No entry is queued offline.</p></section>
+<button id="opennote"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/></svg> Add a remark</button><section class="panel remarks"><h2>Remarks</h2><form data-action="remarks" class="entry"><label for="remark">Add a note</label><div id="topics" aria-label="Remark prompts"><button type="button">Appetite</button><button type="button">Medication</button><button type="button">Stool</button><button type="button">Ketones</button></div><textarea id="remark" rows="3" maxlength="2000" placeholder="Appetite, medication, symptoms…" required></textarea><button class="primary" type="submit">Save remark</button><p class="small hint">Appends a timestamped note to today's remarks.</p><p class="status" role="status"></p></form></section>
+<div class="utilities"><!--sheet-link--></div><details id="week" class="panel latest"><summary>Glucose history</summary><div id="range"><button type="button" aria-pressed="true">7 days</button><button type="button" aria-pressed="false">14 days</button></div><p id="weekState" role="status"></p><div id="weekData"></div></details><details class="panel latest"><summary>Today’s entries</summary><h2>On the sheet today</h2><p id="today" role="status"></p><div class="sectionhead"><h2>Latest records</h2><button class="secondary" id="refresh">Refresh</button></div><p id="lastGlucose">Glucose: not loaded</p><p id="lastInsulin">Insulin: not loaded</p><p class="small">Records may be stale. Check the sheet or your own administration records before making treatment decisions.</p></details>
+</section>
 </main>
 <dialog id="confirm"><form method="dialog"><h2>Confirm insulin record</h2><p id="confirmText"></p><p class="small">Only confirm if you have already given this exact dose to Croissant.</p><div class="buttonrow"><button class="secondary" value="cancel">Cancel</button><button class="primary" value="confirm">Yes, already given</button></div></form></dialog>
 <dialog id="midConfirm" aria-labelledby="midConfirmTitle"><h2 id="midConfirmTitle">Confirm glucose record</h2><p id="midConfirmText"></p><div class="buttonrow"><button type="button" class="secondary" id="midCancel">Cancel</button><button type="button" class="primary" id="midSave">Save reading</button></div></dialog>
@@ -73,9 +73,9 @@ h3,h2{font:italic 500 25px Georgia,serif;letter-spacing:0}
 .weekRow{border-top:1px solid #89566b;padding:12px 0 0}
 .weekRow strong{color:#ffd58b}.weekRow p{line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;margin:4px 0 12px}
 .latest{margin-top:10px;font-size:15px}.latest summary{text-align:center;cursor:pointer;padding:4px}.latest .sectionhead{margin-top:16px}
-#connection{background:none;color:#edd6bf}#setup{margin-top:12px}
+#connection{background:none;color:#edd6bf}#setup.sheet{margin:0 auto}
 #sync:has(#retryActions:not([hidden])){color:#ffdfa0;background:#513223;border-radius:15px;margin:0 0 12px;padding:12px 12px 2px}
-body:has(#retryActions:not([hidden])) #log>.sheet-link{display:none}
+body:has(#retryActions:not([hidden])) #log>.utilities{display:none}
 #retryActions{display:flex;align-items:center;justify-content:center;gap:18px}
 #retry{background:none;color:#ffdf9f;text-decoration:underline;min-height:44px}
 #sync #notice{font-size:14px}#sync:has(#retryActions:not([hidden])) #notice{margin:0}
@@ -87,14 +87,47 @@ body:has(#retryActions:not([hidden])) #log>.sheet-link{display:none}
 @media(max-height:760px){header img{width:13vh}.cycleheader{margin-bottom:5px}.cycle,.stats{margin-bottom:8px}}
 #notice{margin:0 0 10px;text-align:center}#notice:empty{display:none}
 @media(max-width:355px){.stats strong{font-size:30px}.pair button{font-size:14px}.cycle{padding:12px}}
+header{background:radial-gradient(ellipse 45% 75% at 50% 43%,#ac52652b,transparent)}
+.dayline{position:relative}.dayline:before,.dayline:after{content:"✦";color:#ebc285;font-size:11px}
+.stats svg,#opennote svg{vertical-align:-4px;margin-right:6px;color:#f4cd91}
+.stats output{min-height:68px}.stats>div{color:#efcfbd}.stats strong{color:#fff2df}
+.cycle:has(.cycleheader b:not(:empty)){background:linear-gradient(115deg,#472338,#392032);box-shadow:inset 0 0 0 1px #bad49430}
+.cycleheader b{color:#c4dbad}
+.syncing #spinner{position:absolute;right:3px;border:1.5px solid #ffdd9e4d;border-top-color:#ffdd9e;border-radius:50%;width:13px;height:13px;animation:turn 1s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+@keyframes breathe{to{opacity:.45}}
+.syncing .stats output:empty:before,.syncing .pair strong.uncertain:empty:before{content:"";display:block;width:65%;height:18px;margin:9px auto;border-radius:12px;background:#f2caad28;animation:breathe 1s ease-in-out infinite alternate}
+body:has(dialog[open]){overflow:hidden}
+dialog::backdrop{background:#190516b5;backdrop-filter:blur(4px)}
+dialog.sheet{position:fixed;inset:auto 0 0;width:100%;max-width:480px;max-height:90dvh;margin:0 auto;padding:12px 22px max(20px,env(safe-area-inset-bottom));border:1px solid #885168;border-bottom:none;border-radius:28px 28px 0 0;background:linear-gradient(#52263f,#351229);overflow:auto;overscroll-behavior:contain}
+.sheet[open]{animation:slide .2s ease-out}
+@keyframes slide{from{transform:translateY(35%);opacity:.4}}
+.sheet:before{content:"";display:block;border-radius:5px;width:38px;height:4px;background:#dda3ad77;margin:0 auto 17px}
+.sheet .fieldrow{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.sheet .field input{font:32px Georgia,serif;padding:12px}.sheet .field{min-height:65px}
+.sheet .primary,.sheet .cancel,#syncBtn{width:100%;min-height:50px;font-size:17px}
+.sheet .cancel,#done{background:none;color:#ffdfaa}#done{padding:8px}
+.sheet p{overflow-wrap:anywhere}.sheet textarea{width:100%;font-size:17px}
+.utilities{display:flex;justify-content:center;margin:5px auto}
+.latest{background:none;border-radius:0;border-top:1px solid #bb849744;box-shadow:none;padding:0;margin:0}
+.latest summary{min-height:48px;padding:13px;color:#f1d2bc}
+#range{display:flex;gap:5px;background:#502039;padding:4px;border-radius:28px;margin-bottom:15px}
+#range button{flex:1;color:#f4d8ce;background:none;border-radius:25px;min-height:44px}
+#range button[aria-pressed=true]{background:#ffd2bb;color:#411530}
+.plot{overflow:auto;overscroll-behavior-x:contain}.plot svg{display:block;width:auto;min-width:100%;height:auto}
+.plot svg[width="656"]{width:656px}.plot svg>*:not([role=button]){pointer-events:none}
+.plot [aria-pressed=true]{fill:#ffddaa1a}.plot [role=button]{cursor:pointer}
+.selectedDay{display:block;background:#52243e;border-radius:14px;padding:12px;text-align:center;font-size:14px;color:#ffe3b5;margin-bottom:12px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
 `;
 const js = `"use strict";
 const $=id=>document.getElementById(id);
 const key="croissant-connection-v1";
-let settingsOpen=false, deploymentTail="", config=null, busy=false, pendingRemark=null;
+let deploymentTail="", config=null, busy=false, pendingRemark=null;
 function setStatus(el, message, good){el.textContent=message;el.className="status "+(good?"ok":"error")}
 function clockDay(){return new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
-function render(){ $("date").textContent=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"long",month:"long",day:"numeric"}).format(new Date());$("connection").textContent=config?"Connection saved"+(deploymentTail?" · Deployment …"+deploymentTail:""):"Not connected";$("connection").classList.toggle("connected",!!config);$("log").hidden=!config;$("setup").hidden=!!config&&!settingsOpen; }
+function render(){ $("date").textContent=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"long",month:"long",day:"numeric"}).format(new Date());$("connection").textContent=config?"Connection saved"+(deploymentTail?" · Deployment …"+deploymentTail:""):"Not connected";$("connection").classList.toggle("connected",!!config);$("log").hidden=!config;$("offline").hidden=!!config; }
 async function restore(){
  if(busy)return;
  $("setupStatus").textContent="Checking connection…";
@@ -105,7 +138,7 @@ async function restore(){
  finally{render();setBusy(false)}
  if(config)refresh()
 }
-function setBusy(on){busy=on;document.querySelectorAll("button").forEach(b=>{if(b.id!=="settingsBtn"&&!b.closest("dialog"))b.disabled=on})}
+function setBusy(on){busy=on;document.body?.classList.toggle("syncing",on);document.querySelectorAll("button").forEach(b=>{if(b.id!=="settingsBtn"&&b.id!=="done"&&!b.closest("#confirm,#midConfirm"))b.disabled=on})}
 async function request(action,value,cfg=config,extra={}){
  if(!cfg)throw Error("Sheet connection unavailable.");
  if(!navigator.onLine)throw Error("Offline. Nothing was sent.");
@@ -128,16 +161,27 @@ async function request(action,value,cfg=config,extra={}){
   throw e;
  }finally{clearTimeout(timer)}
 }
-function toggleForm(f,btn){
- const open=f.hidden;
- document.querySelectorAll(".cycle .entry").forEach(x=>x.hidden=true);
- document.querySelectorAll(".cycle [aria-expanded]").forEach(x=>x.setAttribute("aria-expanded","false"));
- f.hidden=!open;btn.setAttribute("aria-expanded",String(open));
- if(open)f.querySelector("input,textarea").focus()
-}
-function bind(btn,f){
- f.hidden=true;btn.setAttribute("aria-expanded","false");
- btn.onclick=()=>toggleForm(f,btn);
+function toggleForm(dialog,f){
+  if(busy)return;
+  f.hidden=false;
+  f.querySelector(".status").textContent="";
+  dialog.showModal();
+  f.querySelector("input,textarea").focus();
+ }
+function bind(btn,f,title){
+ const dialog=element("dialog",undefined,"sheet");
+ const cancel=element("button","Cancel","cancel");
+ cancel.type="button";
+ dialog.setAttribute("aria-label",title);
+ f.before(dialog);
+ dialog.append(element("h2",title),f,cancel);
+ btn.setAttribute("aria-haspopup","dialog");
+ btn.onclick=()=>toggleForm(dialog,f);
+ cancel.onclick=()=>dialog.close();
+ dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
+ dialog.addEventListener("close",()=>{
+  if(f.dataset.action!=="remarks")f.reset();
+ });
 }
 for(const [i,k] of ["am","pm"].entries()){
  const box=document.querySelector("."+k);
@@ -150,13 +194,16 @@ for(const [i,k] of ["am","pm"].entries()){
  box.querySelectorAll("form").forEach((f,j)=>{
    const btn=document.createElement("button"),out=document.createElement("span");
    btn.textContent=j?"+ Insulin":"+ Pre-shot";btn.id=k+j;out.id=k+j+"value";out.hidden=true;
-   pair.append(btn,out);bind(btn,f);
+   pair.append(btn,out);bind(btn,f,(i?"Evening":"Morning")+(j?" insulin":" pre-shot"));
  })
 }
 for(const [cls,id] of [["mid","openmid"],["remarks","opennote"]]){
  const box=document.querySelector("."+cls),btn=$(id);
- box.hidden=true;btn.setAttribute("aria-expanded","false");
- btn.onclick=()=>{box.hidden=!box.hidden;btn.setAttribute("aria-expanded",String(!box.hidden));if(!box.hidden)box.querySelector("input,textarea").focus()}
+ const form=box.querySelector("form");
+ box.before(form);
+ box.remove();
+ bind(btn,form,cls==="mid"?"Mid-cycle glucose":"Add a remark");
+ if(cls==="remarks")form.closest("dialog").classList.add("remarks");
 }
 $("retry").addEventListener("click",refresh);
 const sheetLink=document.querySelector(".sheet-link");
@@ -178,7 +225,7 @@ function showCycles(r,state="loading"){
    const field=j?"Insulin":"Pre-shot";
    out.append(element("small",field));
    if(!occupied){
-     out.append(element("strong",state==="loading"?"Checking…":"Unverified","uncertain"));
+     out.append(element("strong",state==="loading"?"":"Unverified","uncertain"));
    }else if(j&&skipped&&!c.time){
      out.append(element("strong","Skipped"));
    }else if(j?shot:Number.isInteger(Number(v))&&Number(v)>0){
@@ -191,7 +238,7 @@ function showCycles(r,state="loading"){
      out.append(element("strong","Check sheet","uncertain"));
    }
    if(occupied&&state==="stale")out.append(element("small","Saved view"));
-   const f=document.querySelector('[data-action="'+k+(j?'_insulin':'_preshot')+'"]');f.hidden=true;btn.setAttribute("aria-expanded","false")
+   const f=document.querySelector('[data-action="'+k+(j?'_insulin':'_preshot')+'"]');if(state==="stale"||(occupied&&verified))f.closest?.("dialog")?.close()
  }
  }
  }
@@ -232,14 +279,14 @@ let currentDay=clockDay();
 function summary(id,msg){
  const bg=id==="lastGlucose",o=$(bg?"bgStat":"doseStat"),data=compact(id,msg);
  o.textContent="";
- if(!data){o.textContent=msg;return}
+ if(!data){o.textContent=msg==="…"?"":msg;return}
  o.append(element("strong",data.number),bg?" mg/dL":" units",element("small",data.detail));
  if(data.clock){
   const age=element("small",ageText(data.clock,Date.now()),"age");
   age.dataset.clock=data.clock;age.dataset.day=clockDay();o.append(age);
  }
 }
-let weekRevision=0;
+let weekRevision=0,period=7;
 function clearWeek(){
  weekRevision++;
  $("weekData").replaceChildren();
@@ -254,21 +301,36 @@ function element(tag,text,cls){
 function weekChart(days){
  const wrap=element("div",undefined,"weekChart");
  const values=days.flatMap(d=>d.missing?[]:["am","pm"].map(k=>Number(d.cycles[k].glucose))).filter(n=>Number.isSafeInteger(n)&&n>0);
- if(!values.length)return element("p","No numeric pre-shot readings in these seven days.","small");
- const max=Math.max(...values);
+ if(!values.length)return element("p","No numeric pre-shot readings for this period.","small");
+ const max=Math.ceil(Math.max(...values)/50)*50;
  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
- svg.setAttribute("viewBox","0 0 300 130");svg.setAttribute("aria-hidden","true");
+ const width=40+days.length*44;svg.setAttribute("viewBox","0 0 "+width+" 152");svg.setAttribute("width",width);svg.setAttribute("aria-label","Daily pre-shot glucose in mg/dL");
  function draw(tag,attrs,text){
   const node=document.createElementNS(svg.namespaceURI,tag);
   for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
   if(text!==undefined)node.textContent=text;
-  svg.append(node);
+  svg.append(node);return node;
  }
- for(const y of [12,58,104])draw("line",{x1:37,x2:299,y1:y,y2:y,stroke:"#925e76"});
+ const scroll=element("div",undefined,"plot");
+ const selection=element("output",undefined,"selectedDay");
+ selection.setAttribute("aria-live","polite");
+ for(const y of [12,58,104])draw("line",{x1:37,x2:width,y1:y,y2:y,stroke:"#92657d","stroke-width":0.7,"stroke-dasharray":"3 4"});
+ draw("text",{x:0,y:62},String(max/2));
  draw("text",{x:0,y:16},String(max));draw("text",{x:0,y:108},"0");
  days.slice().reverse().forEach((d,j)=>{
-  const x=57+j*37;
-  draw("text",{x,y:124,"text-anchor":"middle"},String(Number(d.date.slice(-2))));
+  const x=62+j*44;
+  const date=new Date(d.date+"T12:00:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
+  const target=draw("rect",{x:x-22,y:0,width:44,height:150,fill:"transparent",rx:8});
+  target.setAttribute("tabindex","0");target.setAttribute("role","button");
+  target.setAttribute("aria-label",date+" · "+dayText(d));
+  function select(){
+   for(const t of svg.querySelectorAll("[role=button]"))t.setAttribute("aria-pressed",String(t===target));
+   selection.textContent=date+" · "+(d.missing?"Row unavailable":["am","pm"].map(k=>k.toUpperCase()+" "+(d.cycles[k].glucose||"—")).join("   ·   "));
+  }
+  target.onclick=select;
+  target.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select()}};
+  if(j===days.length-1)select();
+  draw("text",{x,y:134,"text-anchor":"middle"},String(Number(d.date.slice(-2))));
   if(d.missing)return;
   for(const k of ["am","pm"]){
    const n=Number(d.cycles[k].glucose);
@@ -278,7 +340,8 @@ function weekChart(days){
    else draw("rect",{x:x+1,y:y-4,width:8,height:8,fill:"#f3b9cc"});
   }
  });
- wrap.append(element("h3","Pre-shot glucose"),element("p","● Morning   ■ Evening   ·   mg/dL","legend"),svg);
+ scroll.append(svg);requestAnimationFrame(()=>{scroll.scrollLeft=scroll.scrollWidth});
+ wrap.append(element("h3","Pre-shot glucose"),element("p","● Morning   ■ Evening   ·   mg/dL","legend"),scroll,selection);
  return wrap;
 }
 function dayText(d){
@@ -299,7 +362,7 @@ async function loadWeek(){
  const version=weekRevision,day=clockDay();
  $("weekState").textContent="Reading the sheet…";
  try{
-  const r=await request("care_week");
+  const r=await request("care_week",undefined,config,{days:period});
   if(version!==weekRevision)return;
   if(!r.success||r.date!==day||day!==clockDay())throw Error();
   const box=$("weekData");
@@ -311,11 +374,21 @@ async function loadWeek(){
    if(d.date===day&&r.remarks)row.append(element("strong","Today’s remarks"),element("p",r.remarks));
    box.append(row);
   }
-  $("weekState").textContent="";
+  $("weekState").textContent=r.days.length<period?"Showing 7 days. Update Apps Script for 14 days.":"";
+  if(r.days.length<period){
+   period=7;
+   options.forEach((x,i)=>x.setAttribute("aria-pressed",String(i===0)));
+  }
  }catch{
   if(version===weekRevision)$("weekState").textContent="Recent entries unavailable. Check the spreadsheet.";
  }
 }
+const options=document.querySelectorAll("#range button");
+options.forEach((btn,index)=>btn.onclick=()=>{
+ period=index?14:7;
+ options.forEach(x=>x.setAttribute("aria-pressed",String(x===btn)));
+ loadWeek();
+});
 $("week").addEventListener("toggle",loadWeek);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)clearWeek()});
 for(const btn of document.querySelectorAll("#topics button")){
@@ -393,10 +466,9 @@ async function refreshInside(){
  notice.textContent=!today?(fresh&&old?.today?"Saved view · "+stamp+" PT. ":"")+"Couldn’t verify today’s entries. Check the sheet before logging.":!g.success||!i.success?"Some records couldn’t be verified. Check the sheet.":"";
 }
 $("settingsBtn").addEventListener("click",()=>{
- settingsOpen=$("setup").hidden;
- $("setup").hidden=!settingsOpen;
- $("settingsBtn").setAttribute("aria-expanded",String(settingsOpen));
+ $("setup").showModal();
 });
+$("done").onclick=()=>$("setup").close();
 $("syncBtn").addEventListener("click",()=>config?refresh():restore());
 function confirmDose(cycle,value){return new Promise(resolve=>{const d=$("confirm");$("confirmText").textContent="Record "+value+" units of "+cycle+" insulin, given now?";d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal()})}
 function confirmMid(message){return new Promise(resolve=>{const d=$("midConfirm");$("midConfirmText").textContent=message;d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal()})}
@@ -427,7 +499,12 @@ document.querySelectorAll(".entry").forEach(form=>form.addEventListener("submit"
    }else {invalidate();r=await request(action,value,config,{expected_date:entryDay})}}
   if(remark&&!r.success&&/^Unknown action/i.test(r.message)){setStatus(status,"Your Apps Script deployment does not support remarks yet. Update it with the remarks feature (PR #5), then try again.",false);return}
   setStatus(status,r.message,r.success);
-  if(r.success&&form.closest(".cycle"))$("receipt").textContent=r.message;if(r.success||(!remark&&r.already_recorded)){input.value="";if(!remark)await refreshInside()}
+  if(r.success||(!remark&&r.already_recorded)){
+   setStatus($("receipt"),r.message,r.success);
+   input.value="";
+   form.closest("dialog").close();
+   if(!remark)await refreshInside();
+  }
  }catch(e){setStatus(status,e.message+" Check the sheet before retrying.",false)}
  finally{input.disabled=false;setBusy(false);if($("week").open&&!$("weekState").textContent&&!$("weekData").childElementCount)loadWeek()}
 }));
@@ -508,6 +585,7 @@ async function proxy(request,env){
   }else if(writes.has(p.action)&&(!Number.isFinite(p.value)||p.value<=0||((p.action.endsWith("preshot")||p.action==="mid_cycle")&&!Number.isInteger(p.value))))return err("Invalid reading or dose.");
   const payload={token:p.token,action:p.action,...(writes.has(p.action)?{value:p.action==="remarks"?p.value.trim():p.value}:{})};
   if(p.action==="today")payload.summary=true;
+  if(p.action==="care_week"&&p.days===14)payload.days=14;
   if(writes.has(p.action)&&p.action!=="mid_cycle"){
     if(typeof p.expected_date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(p.expected_date))
       return err("Reload the app to verify the date.",409);
@@ -555,7 +633,7 @@ async function proxy(request,env){
       }
     }
     if(p.action==="care_week"&&r.success){
-      if(!Array.isArray(r.days)||r.days.length!==7||typeof r.remarks!=="string"||r.remarks.length>50000||
+      if(!Array.isArray(r.days)||(r.days.length!==7&&!(payload.days===14&&r.days.length===14))||typeof r.remarks!=="string"||r.remarks.length>50000||
          !/^\d{4}-\d{2}-\d{2}$/.test(r.date))return err("Incomplete week.",502);
       result.date=r.date;
       result.days=r.days.map((d,n)=>{
