@@ -235,3 +235,18 @@ test('token-only secret uses the sole encrypted destination and never falls back
   assert.equal((await (await status(legacy)).json()).scope,scope);
  }finally{globalThis.fetch=original}
 });
+
+test('journal dividers are decorative and the browser favicon is a separate RGBA PNG',async()=>{
+ const page=await (await worker.fetch(new Request(origin))).text();
+ assert.equal(page.match(/<div class="sprig" aria-hidden="true">/g).length,10);
+ assert.match(page,/rel="apple-touch-icon" href="\/portrait-192.png"/);
+ assert.match(page,/rel="icon" type="image\/png" sizes="64x64" href="\/croissant.png"/);
+ for(const path of ['/croissant.png','/favicon.ico']){
+  const res=await worker.fetch(new Request(origin+path));
+  assert.equal(res.headers.get('content-type'),'image/png');
+  const png=Buffer.from(await res.arrayBuffer());
+  assert.equal(png.readUInt32BE(16),64);
+  assert.equal(png.readUInt32BE(20),64);
+  assert.equal(png[25],6);
+ }
+});
