@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import app from '../worker/index.js';
+const id='fake-sheet-for-testing-only';
+async function home(value,headers={'oai-authenticated-user-id':'test'}){
+ const response=await app.fetch(new Request('https://example.org/',{headers}),{CARE_SHEET_ID:value});
+ assert.equal(response.headers.get('Cache-Control'),'no-store');
+ return response.text();
+}
+test('signed in home links directly to Sheets without exposing credentials',async()=>{
+ const page=await home(id);
+ assert.ok(page.includes('href="https://docs.google.com/spreadsheets/d/'+id+'/edit" target="_blank" rel="noopener noreferrer">Open spreadsheet</a>'));
+});
+test('omit link for missing identity, missing config or invalid ID',async()=>{
+ for(const page of [await home(id,{}),await home(undefined),await home(id+'"/bad')])assert.ok(!page.includes('Open spreadsheet'));
+});
