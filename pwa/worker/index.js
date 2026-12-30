@@ -87,7 +87,7 @@ async function restore(){
  if(config)refresh()
 }
 function setBusy(on){busy=on;document.querySelectorAll("button").forEach(b=>{if(!b.closest("dialog"))b.disabled=on})}
-async function request(action,value,cfg=config,extra={}){if(!cfg)throw Error("Connect your sheet first.");if(!navigator.onLine)throw Error("Offline. Nothing was sent.");const response=await fetch("/api/log",{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",body:JSON.stringify({...(action==="connect"?cfg:{}),action,...(value===undefined?{}:{value}),...extra})});let data;try{data=await response.json()}catch{throw Error("Could not verify the result. Check the spreadsheet before retrying.")}if(!response.ok)throw Error(data.message||"Could not verify the result. Check the spreadsheet before retrying.");return data}
+async function request(action,value,cfg=config,extra={}){if(!cfg)throw Error("Connect your sheet first.");if(!navigator.onLine)throw Error("Offline. Nothing was sent.");const response=await fetch("/api/log",{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",body:JSON.stringify({...(action==="connect"?cfg:action==="connection_status"?{}:{scope}),action,...(value===undefined?{}:{value}),...extra})});let data;try{data=await response.json()}catch{throw Error("Could not verify the result. Check the spreadsheet before retrying.")}if(!response.ok)throw Error(data.message||"Could not verify the result. Check the spreadsheet before retrying.");return data}
 function toggleForm(f,btn){
  const open=f.hidden;
  document.querySelectorAll(".cycle .entry").forEach(x=>x.hidden=true);
@@ -312,7 +312,10 @@ $("forgetBtn").addEventListener("click",async()=>{
  setBusy(true);
  try{await request("disconnect",undefined,true)}catch(e){setStatus($("setupStatus"),e.message,false);return}finally{setBusy(false)}
 try{localStorage.removeItem(key)}catch{}clearWeek();invalidate();scope="";config=null;pendingRemark=null;$("today").textContent="";$("connectForm").reset();$("lastGlucose").textContent="Glucose: not loaded";$("lastInsulin").textContent="Insulin: not loaded";document.querySelectorAll(".entry").forEach(f=>{f.reset();f.querySelector(".status").textContent=""});setStatus($("setupStatus"),"Connection removed from your account.",true);render()});
-$("connectForm").addEventListener("submit",async e=>{e.preventDefault();if(busy)return;const endpoint=$("endpoint").value.trim(),token=$("token").value.trim();if(!validateEndpoint(endpoint)||!token){setStatus($("setupStatus"),"Enter a valid Google Apps Script /exec URL and token.",false);return}setBusy(true);setStatus($("setupStatus"),"Checking connection…",true);try{const candidate={endpoint,token};const result=await request("connect",undefined,candidate);if(!result.success&&!/^No glucose entries found\\./.test(result.message)){setStatus($("setupStatus"),result.message,false);return}invalidate();scope=result.scope||"";pendingRemark=null;config=true;$("endpoint").value="";$("setupStatus").textContent="";$("token").value="";render();await refreshInside()}catch(e){setStatus($("setupStatus"),e.message,false)}finally{setBusy(false)}});
+$("connectForm").addEventListener("submit",async e=>{e.preventDefault();if(busy)return;const endpoint=$("endpoint").value.trim(),token=$("token").value.trim();if(!validateEndpoint(endpoint)||!token){setStatus($("setupStatus"),"Enter a valid Google Apps Script /exec URL and token.",false);return}setBusy(true);setStatus($("setupStatus"),"Checking connection…",true);try{const candidate={endpoint,token};const result=await request("connect",undefined,candidate);if(!result.success&&!/^No glucose entries found\\./.test(result.message)){setStatus($("setupStatus"),result.message,false);return}invalidate();scope=result.scope||"";pendingRemark=null;
+ document.querySelectorAll(".entry").forEach(f=>{f.reset();f.querySelector(".status").textContent=""});
+ $("receipt").textContent="";
+ config=true;$("endpoint").value="";$("setupStatus").textContent="";$("token").value="";render();await refreshInside()}catch(e){setStatus($("setupStatus"),e.message,false)}finally{setBusy(false)}});
 function confirmDose(cycle,value){return new Promise(resolve=>{const d=$("confirm");$("confirmText").textContent="Record "+value+" units of "+cycle+" insulin, given now?";d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal()})}
 function confirmMid(message){return new Promise(resolve=>{const d=$("midConfirm");$("midConfirmText").textContent=message;d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal()})}
 $("midCancel").addEventListener("click",()=>$("midConfirm").close("cancel"));
@@ -337,9 +340,9 @@ document.querySelectorAll(".entry").forEach(form=>form.addEventListener("submit"
    clearWeek();invalidate();r=await request(action,value,config,{stage:"commit",measured_at:preview.measured_at,confirmation:preview.confirmation});
   }else{clearWeek();setStatus(status,"Saving…",true);if(remark){
     if(!pendingRemark||pendingRemark.value!==value)pendingRemark={value,id:crypto.randomUUID()};
-    r=await request(action,value,config,{request_id:pendingRemark.id});
+    r=await request(action,value,config,{request_id:pendingRemark.id,expected_date:entryDay});
     if(r.success)pendingRemark=null;
-   }else {invalidate();r=await request(action,value)}}
+   }else {invalidate();r=await request(action,value,config,{expected_date:entryDay})}}
   if(remark&&!r.success&&/^Unknown action/i.test(r.message)){setStatus(status,"Your Apps Script deployment does not support remarks yet. Update it with the remarks feature (PR #5), then try again.",false);return}
   setStatus(status,r.message,r.success);
   if(r.success&&form.closest(".cycle"))$("receipt").textContent=r.message;if(r.success||(!remark&&r.already_recorded)){input.value="";if(!remark)await refreshInside()}
@@ -382,7 +385,15 @@ async function vault(env,user){
       const clear=await crypto.subtle.decrypt(params(bytes.slice(0,12)),key,bytes.slice(12));
       return {...JSON.parse(new TextDecoder().decode(clear)),scope:Array.from(bytes.slice(0,12)).join("-")};
     },
-    remove:()=>env.BUCKET.delete(name)
+    async remove(expected){
+      const obj=await env.BUCKET.get(name);
+      if(!obj)return true;
+      // Allow deletion with a matching connection ID even if decryption fails.
+      const bytes=new Uint8Array(await obj.arrayBuffer());
+      if(!expected||expected!==Array.from(bytes.slice(0,12)).join("-"))return false;
+      await env.BUCKET.delete(name);
+      return true;
+    }
   };
 }
 function projectCycles(source){
@@ -398,20 +409,24 @@ function projectCycles(source){
 async function proxy(request,env){
   if(!request.headers.get("oai-authenticated-user-id"))return err("Sign in to open your private logger.",401);
   if(request.headers.get("Origin")!==new URL(request.url).origin)return err("Invalid request origin.",403);
-  if(!request.headers.get("Content-Type")?.startsWith("application/json"))return err("Invalid request format.");
+  if(request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="application/json")return err("Invalid request format.");
   let p;try{const body=await request.text();if(body.length>16384)return err("Request too large.",413);p=JSON.parse(body)}catch{return err("Invalid request.")}
   if(!p||typeof p!=="object"||Array.isArray(p))return err("Invalid request.");
   const connecting=p.action==="connect";
   let store;
   try{
     store=await vault(env,request.headers.get("oai-authenticated-user-id"));
-    if(p.action==="disconnect"){await store.remove();return json({success:true,message:"Removed."})}
     if(connecting){p={action:"last_glucose",endpoint:p.endpoint,token:p.token}}
     else{
       if("endpoint" in p||"token" in p)return err("Reconnect through settings.");
+      if(p.action==="disconnect")return await store.remove(p.scope)
+        ?json({success:true,message:"Removed."}):err("Connection changed. Reload before disconnecting.",409);
       const saved=await store.read();
       if(p.action==="connection_status")return json({...(saved&&p.cache===true?{scope:saved.scope}:{}),success:!!saved,message:saved?"Connected":"Setup required"});
       if(!saved)return err("Connect your sheet in settings.",409);
+      // An already open tab must never silently switch sheets after a reconnect.
+      if((writes.has(p.action)||p.scope!==undefined)&&p.scope!==saved.scope)
+        return err("The connection changed. Reload the app and check the sheet.",409);
       p={...p,...saved};
     }
   }catch{return err("Connection storage unavailable. Try again or reconnect in settings.",503)}
@@ -422,6 +437,11 @@ async function proxy(request,env){
   }else if(writes.has(p.action)&&(!Number.isFinite(p.value)||p.value<=0||((p.action.endsWith("preshot")||p.action==="mid_cycle")&&!Number.isInteger(p.value))))return err("Invalid reading or dose.");
   const payload={token:p.token,action:p.action,...(writes.has(p.action)?{value:p.action==="remarks"?p.value.trim():p.value}:{})};
   if(p.action==="today")payload.summary=true;
+  if(writes.has(p.action)&&p.action!=="mid_cycle"){
+    if(typeof p.expected_date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(p.expected_date))
+      return err("Reload the app to verify the date.",409);
+    payload.expected_date=p.expected_date;
+  }
   if(p.action==="remarks"){
     if(typeof p.request_id!=="string"||!/^[a-zA-Z0-9_-]{16,80}$/.test(p.request_id))return err("Missing remark ID.");
     payload.request_id=p.request_id;

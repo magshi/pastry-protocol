@@ -16,6 +16,8 @@ globalThis.fetch=async()=>Response.json({success:true,message:'ok'});
 const connect=await worker.fetch(req({action:'connect',endpoint,token:'mock'}));
 globalThis.fetch=originalFetch;
 assert.equal(connect.status,200);
+const scope=(await connect.json()).scope;
+const expected_date='2026-12-30';
 test('app routes, manifest, script syntax and icons',async()=>{
  const html=await worker.fetch(new Request(origin));assert.equal(html.status,200);
  const source=await html.text();for(const action of ['am_preshot','am_insulin','pm_preshot','pm_insulin','mid_cycle','remarks'])assert.ok(source.includes(action));
@@ -31,13 +33,13 @@ test('proxy posts the exact logger contract; redirect is a GET without token; pr
  const original=globalThis.fetch;const calls=[];
  globalThis.fetch=async (url,opts)=>{calls.push([url,opts]);return calls.length===1?new Response(null,{status:302,headers:{Location:'https://script.googleusercontent.com/macros/echo?key=mock'}}):Response.json({success:false,message:'Already recorded',already_recorded:true})};
  try{
- const response=await worker.fetch(req({action:'pm_insulin',value:2.25}));assert.equal(response.status,200);
- assert.deepEqual(JSON.parse(calls[0][1].body),{token:'mock',action:'pm_insulin',value:2.25});assert.equal(calls[1][1].method,'GET');assert.equal(calls[1][1].body,undefined);
+ const response=await worker.fetch(req({scope,expected_date,action:'pm_insulin',value:2.25}));assert.equal(response.status,200);
+ assert.deepEqual(JSON.parse(calls[0][1].body),{token:'mock',expected_date,action:'pm_insulin',value:2.25});assert.equal(calls[1][1].method,'GET');assert.equal(calls[1][1].body,undefined);
  assert.deepEqual(await response.json(),{success:false,message:'Already recorded',already_recorded:true});
  }finally{globalThis.fetch=original}
 });
 const preview={success:true,message:'Save to AM plus 6?',measured_at:'2026-12-29T21:00:00.000Z',confirmation:'a'.repeat(43)+'='};
-const base={};
+const base={scope,expected_date};
 test('mid-cycle preview and commit forward only expected fields and preserve confirmation',async()=>{
  const original=globalThis.fetch,calls=[];
  globalThis.fetch=async (_url,opts)=>{calls.push(JSON.parse(opts.body));return Response.json(calls.length===1?preview:{success:true,message:'Saved.'})};
@@ -70,7 +72,7 @@ test('remarks accepts text only, preserves multiline content, and forwards no un
  try{
   for(const value of ['', '  ', 300, 'x'.repeat(2001)])assert.equal((await worker.fetch(req({...base,action:'remarks',value}))).status,400);
   const r=await (await worker.fetch(req({...base,action:'remarks',request_id:'0123456789abcdef',value:'  Ate breakfast.\nMedication given.  ',stage:'commit'}))).json();
-  assert.equal(r.success,true);assert.deepEqual(calls,[{token:'mock',action:'remarks',request_id:'0123456789abcdef',value:'Ate breakfast.\nMedication given.'}]);
+  assert.equal(r.success,true);assert.deepEqual(calls,[{token:'mock',expected_date,action:'remarks',request_id:'0123456789abcdef',value:'Ate breakfast.\nMedication given.'}]);
  }finally{globalThis.fetch=original}
 });
 test('clears legacy storage and never persists new credentials',async()=>{
@@ -116,6 +118,21 @@ test('week requires seven consecutive dates and omits unknown fields',async()=>{
   assert.equal((await read()).status,502);
  }finally{globalThis.fetch=old}
 });
+test('stale tabs cannot write to or remove a replacement connection',async()=>{
+ const old=globalThis.fetch;
+ let calls=0;
+ globalThis.fetch=async()=>{calls++;throw Error()};
+ try{
+  for(const action of ['disconnect','am_insulin','mid_cycle','remarks','today']){
+   const r=await worker.fetch(req({action,scope:'other',value:1,expected_date}));
+   assert.equal(r.status,409);
+  }
+  for(const body of [{scope},{expected_date},{scope,expected_date:'yesterday'}]){
+   assert.equal((await worker.fetch(req({...body,action:'am_insulin',value:1}))).status,409);
+  }
+  assert.equal(calls,0);
+ }finally{globalThis.fetch=old}
+});
 test('encrypted connection survives reload, is isolated, and can be deleted',async()=>{
  const bytes=[...objects.values()][0];
  assert.ok(!new TextDecoder().decode(bytes).includes('mock'));
@@ -125,5 +142,5 @@ test('encrypted connection survives reload, is isolated, and can be deleted',asy
  assert.equal((await worker.fetch(req({action:'last_glucose',endpoint}))).status,400);
  bytes[16]^=1;
  assert.equal((await worker.fetch(req({action:'connection_status'}))).status,503);
- await worker.fetch(req({action:'disconnect'}));assert.equal(objects.size,0);
+ await worker.fetch(req({action:'disconnect',scope}));assert.equal(objects.size,0);
 });
