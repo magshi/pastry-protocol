@@ -11,12 +11,28 @@ const env={CONNECTION_KEY:'ab'.repeat(32),BUCKET:{
  get:async k=>objects.has(k)?{arrayBuffer:async()=>objects.get(k).buffer}:null
 }};
 const worker={fetch:r=>app.fetch(r,env)};
-const originalFetch=globalThis.fetch;
-globalThis.fetch=async()=>Response.json({success:true,message:'ok'});
-const connect=await worker.fetch(req({action:'connect',endpoint,token:'mock'}));
-globalThis.fetch=originalFetch;
-assert.equal(connect.status,200);
-const scope=(await connect.json()).scope;
+// Simulate a connection saved by the previous release.
+const encode=s=>new TextEncoder().encode(s);
+const key=await crypto.subtle.importKey('raw',new Uint8Array(32).fill(171),'AES-GCM',false,['encrypt']);
+const name='connection/v1/mock-owner',iv=crypto.getRandomValues(new Uint8Array(12));
+const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encode(name)},key,encode(JSON.stringify({endpoint,token:'mock'})));
+objects.set(name,new Uint8Array([...iv,...new Uint8Array(cipher)]));
+const scope=Array.from(iv).join('-');
+test('settings are read only and existing connections cannot be replaced or deleted',async()=>{
+ const html=await (await worker.fetch(new Request(origin))).text();
+ assert.doesNotMatch(html,/connectForm|forgetBtn|type="password"/);
+ assert.match(html,/lastSync/);
+ for(const action of ['connect','disconnect'])assert.equal((await worker.fetch(req({action,scope}))).status,400);
+ assert.equal(objects.size,1);
+});
+test('runtime override is limited to its designated owner',async()=>{
+ const secrets={PWA_OWNER_ID:'mock-owner',PWA_EXEC_URL:endpoint,PWA_TOKEN:'mock'};
+ for(const user of ['mock-owner','other']){
+ const result=await (await app.fetch(req({action:'connection_status',cache:true},{'oai-authenticated-user-id':user}),secrets)).json();
+ assert.equal(result.success,user==='mock-owner');
+ assert.ok(!JSON.stringify(result).includes('mock'));
+ }
+});
 const expected_date='2026-12-30';
 test('app routes, manifest, script syntax and icons',async()=>{
  const html=await worker.fetch(new Request(origin));assert.equal(html.status,200);
@@ -118,12 +134,12 @@ test('week requires seven consecutive dates and omits unknown fields',async()=>{
   assert.equal((await read()).status,502);
  }finally{globalThis.fetch=old}
 });
-test('stale tabs cannot write to or remove a replacement connection',async()=>{
+test('stale tabs cannot write to using a replacement connection',async()=>{
  const old=globalThis.fetch;
  let calls=0;
  globalThis.fetch=async()=>{calls++;throw Error()};
  try{
-  for(const action of ['disconnect','am_insulin','mid_cycle','remarks','today']){
+  for(const action of ['am_insulin','mid_cycle','remarks','today']){
    const r=await worker.fetch(req({action,scope:'other',value:1,expected_date}));
    assert.equal(r.status,409);
   }
@@ -138,7 +154,7 @@ test('masked deployment ID is available without the token or URL',async()=>{
  assert.equal(info.deploymentTail,'ployment');
  assert.deepEqual(Object.keys(info).sort(),['deploymentTail','message','scope','success']);
 });
-test('encrypted connection survives reload, is isolated, and can be deleted',async()=>{
+test('encrypted connection survives reload, is isolated, and detects corruption',async()=>{
  const bytes=[...objects.values()][0];
  assert.ok(!new TextDecoder().decode(bytes).includes('mock'));
  const status=async user=>(await app.fetch(req({action:'connection_status'},{'oai-authenticated-user-id':user}),env)).json();
@@ -147,5 +163,5 @@ test('encrypted connection survives reload, is isolated, and can be deleted',asy
  assert.equal((await worker.fetch(req({action:'last_glucose',endpoint}))).status,400);
  bytes[16]^=1;
  assert.equal((await worker.fetch(req({action:'connection_status'}))).status,503);
- await worker.fetch(req({action:'disconnect',scope}));assert.equal(objects.size,0);
+
 });
