@@ -74,3 +74,19 @@ test('ignore adjacent-year padding and refuse duplicate dates',()=>{
  assert.equal(run('rowsForYear({},2027).length'),1);
  assert.throws(()=>run('dates[1]=dates[0];rowsForYear({},2027)'),/Duplicate date/);
 });
+test('care week crosses January 1 and only includes remarks from today',()=>{
+ const run=context();
+ const result=run(`
+ day=()=> '2027-01-01';
+ history=()=>['2027-01-01','2026-12-31'].map((date,i)=>{
+  const values=Array(31).fill('');values[30]=i?'older note':'current note';values[28]='123';
+  return {date,values};
+ });
+ careWeek({},new Date())`);
+ assert.equal(result.days.length,7);
+ assert.equal(result.days[1].date,'2026-12-31');
+ assert.equal(result.days[1].cycles.pm.readings[10],'123');
+ assert.equal(result.days[2].missing,true);
+ assert.equal(result.remarks,'current note');
+ assert.ok(!JSON.stringify(result).includes('older note'));
+});

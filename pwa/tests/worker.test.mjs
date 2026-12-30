@@ -102,6 +102,20 @@ test('dashboard projection strips unexpected properties and rejects partial cycl
    assert.equal((await read()).status,502);
  }finally{globalThis.fetch=old}
 });
+test('week requires seven consecutive dates and omits unknown fields',async()=>{
+ const old=globalThis.fetch;
+ try{
+  const days=Array.from({length:7},(_,n)=>({date:'2026-12-'+(30-n),missing:true,secret:'ignored'}));
+  globalThis.fetch=async()=>Response.json({success:true,message:'ok',date:'2026-12-30',days,remarks:'today'});
+  const read=()=>worker.fetch(req({action:'care_week'}));
+  const r=await (await read()).json();
+  assert.equal(r.remarks,'today');
+  assert.equal(r.days.length,7);
+  assert.equal(r.days[0].secret,undefined);
+  days[2].date=days[1].date;
+  assert.equal((await read()).status,502);
+ }finally{globalThis.fetch=old}
+});
 test('encrypted connection survives reload, is isolated, and can be deleted',async()=>{
  const bytes=[...objects.values()][0];
  assert.ok(!new TextDecoder().decode(bytes).includes('mock'));
