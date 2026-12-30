@@ -39,7 +39,7 @@ ${stem}<div class="cycle pm"><div class="cycleheader"><span class="cycleicon" ar
 ${sparkle}<div class="actions"><button id="openmid"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12ZM8.5 14q0 3 3 3.5"/></svg> Log mid-cycle</button><button id="opennote"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/></svg> Add remark</button></div>
 <section class="panel mid"><div class="cycleheader"><span class="cycleicon">◷</span><h3>Mid-cycle glucose</h3></div><form data-action="mid_cycle" class="entry"><label for="midBg">Glucose reading</label><div class="fieldrow"><div class="field"><input id="midBg" inputmode="numeric" type="text" pattern="[0-9]+" placeholder="—" autocomplete="off" required><span>mg/dL</span></div><button class="primary" type="submit">Preview</button></div><p class="small hint">Uses the last recorded shot to find the right +hour column.</p><p class="status" role="status"></p></form></section>
 <section class="panel remarks"><h2>Remarks</h2><form data-action="remarks" class="entry"><label for="remark">Add a note</label><div id="topics" aria-label="Remark prompts"><button type="button">Appetite</button><button type="button">Medication</button><button type="button">Stool</button><button type="button">Ketones</button></div><textarea id="remark" rows="3" maxlength="2000" placeholder="Appetite, medication, symptoms…" required></textarea><button class="primary" type="submit">Save remark</button><p class="small hint">Appends a timestamped note to today's remarks.</p><p class="status" role="status"></p></form></section>
-${rule}<details id="week" class="panel latest"><summary>Glucose history</summary><div id="range"><button type="button" aria-pressed="true">7 days</button><button type="button" aria-pressed="false">14 days</button></div>${rule}<p id="weekState" role="status"></p><div id="weekData"></div></details>${rule}<details class="panel latest"><summary>Today’s entries</summary><h2>On the sheet today</h2><p id="today" role="status"></p><div class="sectionhead"><h2>Latest records</h2><button class="secondary" id="refresh">Refresh</button></div><p id="lastGlucose">Glucose: not loaded</p><p id="lastInsulin">Insulin: not loaded</p><p class="small">Records may be stale. Check the sheet or your own administration records before making treatment decisions.</p></details>${rule}
+${rule}<details id="week" class="panel latest"><summary>Glucose history</summary><div id="range"><button type="button" aria-pressed="true">7 days</button><button type="button" aria-pressed="false">14 days</button></div>${rule}<p id="weekState" role="status"></p><div id="weekData"></div></details>${rule}<details id="journal" class="panel latest"><summary>Today’s entries</summary><p id="today" role="status"></p><div id="timeline"></div><div class="sectionhead"><h2>Latest records</h2><button class="secondary" id="refresh">Refresh</button></div><p id="lastGlucose">Glucose: not loaded</p><p id="lastInsulin">Insulin: not loaded</p><p class="small">Records may be stale. Check the sheet or your own administration records before making treatment decisions.</p></details>${rule}
 </section>
 </main>
 <dialog id="confirm"><form method="dialog"><h2>Confirm insulin record</h2><p id="confirmText"></p><p class="small">Only confirm if you have already given this exact dose to Croissant.</p><div class="buttonrow"><button class="secondary" value="cancel">Cancel</button><button class="primary" value="confirm">Yes, already given</button></div></form></dialog>
@@ -128,6 +128,25 @@ details[open] summary:after{transform:rotate(135deg)}
 .latest p{margin:8px 0 16px}
 .latest h2,.weekChart h3{font-size:1.28rem}
 .sectionhead{justify-content:space-between}
+#today:empty{display:none}
+#today{color:var(--gold)}
+.events{list-style:none;padding:0;margin:12px 0 20px}
+.events li{display:grid;grid-template-columns:min(31%,6.8rem) 1fr;line-height:1.32}
+.eventTime{position:relative;text-align:right;padding-right:clamp(12px,4vw,22px)}
+.eventTime:before,.eventTime:after{content:"";position:absolute;right:0;top:0;bottom:0;width:1px;background:var(--rose);opacity:.5}
+.eventTime:after{top:.66em;bottom:auto;transform:translate(50%,-50%);width:7px;height:7px;border:1px solid var(--rose);border-radius:50%;opacity:1}
+.estimated .eventTime:after{background:var(--paper)}
+.eventTime small{display:block;color:var(--rose);font-style:italic;font-size:.87rem}
+.eventTime+div{padding:0 0 18px clamp(14px,5vw,24px);min-width:0}
+.events li:last-child div{padding-bottom:0}
+.events li:first-child .eventTime:before{top:.66em}
+.events li:last-child .eventTime:before{bottom:calc(100% - .66em)}
+.eventLabel,.eventValue{display:block}
+.eventLabel{color:var(--rose)}
+.eventValue{font-size:1.26rem;white-space:pre-wrap}
+em.eventValue{font-size:1.09rem}
+#timeline h3{font-size:1.06rem;color:var(--muted)}
+#journal .sectionhead h2{font-size:1.15rem}
 #today,.weekRow p,.status{white-space:pre-line}
 .sheet-link{display:inline-flex;align-items:center;color:var(--gold);text-underline-offset:4px}
 #notice,#receipt,#offline{font-size:1rem;padding:0 0 14px}
@@ -544,6 +563,129 @@ function vialLabel(opened,day){
  const date=start.toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC",...(day.slice(0,4)!==opened.slice(0,4)?{year:"numeric"}:{})});
  return "Lantus vial · "+age+(age===1?" day":" days")+" old · Opened "+date;
 }
+// The dashboard supplies today's verified pre-shot times. History adds
+// remarks and yesterday's PM cycle only while the journal is expanded.
+let journalData=null, journalRevision=0;
+function clearJournal(){
+ journalRevision++;
+ journalData=null;
+ $("timeline").textContent="";
+}
+function clockMinutes(text){
+ const m=/^(0?[1-9]|1[0-2]):([0-5]\\d)(?::[0-5]\\d)? (AM|PM)$/i.exec(text);
+ return m ? (+m[1]%12+(m[3].toUpperCase()==="PM"?12:0))*60 + +m[2] : null;
+}
+function clockLabel(t){
+ return (Math.floor(t/60)%12||12)+":"+String(t%60).padStart(2,"0")+(t<720?" AM":" PM");
+}
+function timelineRows(data,history,now=Date.now()){
+ const rows=[],day=data.date;
+ const add=(at,label,value,estimated=false)=>rows.push({at,label,value,estimated});
+ const zone=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hourCycle:"h23",
+   year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
+ function pacific(ms){
+  const p=Object.fromEntries(zone.formatToParts(ms).map(x=>[x.type,x.value]));
+  return {date:p.year+"-"+p.month+"-"+p.day,at:Number(p.hour)*60+Number(p.minute)};
+ }
+ // Round-trip both Pacific offsets. Never pick a nonexistent or ambiguous shot.
+ function shotInstant(date,minute){
+  const base=Date.parse(date+"T00:00:00Z")+minute*60000;
+  const possible=[7,8].map(h=>base+h*3600000).filter(ms=>{
+   const local=pacific(ms);
+   return local.date===date&&local.at===minute;
+  });
+  return possible.length===1&&possible[0]<=now?possible[0]:null;
+ }
+ const latest=data.glucose?.success && /^Last glucose reading was (\\d+) at (AM|PM) plus (\\d+), logged at (\\d{1,2})(?::(\\d\\d))? (AM|PM) today\\./.exec(data.glucose.message);
+ function cycle(c,key,date){
+  const current=date===day,am=key==="am",name=am?"Morning":"Evening";
+  const dose=c.dose.trim(),time=c.time.trim(),t=clockMinutes(time);
+  const valid=t!==null&&(t<720)===am&&/^\\d+(?:\\.\\d+)?$/.test(dose)&&Number(dose)>0;
+  const base=valid?shotInstant(date,t):null;
+  const reading=v=>/^\\d+$/.test(v)&&+v>0?v+" mg/dL":"Check sheet";
+  if(current){
+   if(c.glucose)add(clockMinutes(c.glucoseTime),name+" pre-shot",reading(c.glucose));
+   if(dose||time){
+    const skipped=!time&&/^(skip|0)$/i.test(dose);
+    add(valid?t:null,valid?"Insulin":name+" insulin",valid?dose+(+dose===1?" unit":" units"):skipped?"Skipped":"Check sheet");
+   }
+  }
+  c.readings.forEach((v,i)=>{
+   if(!v)return;
+   const hour=i+1,label="Mid-cycle · "+key.toUpperCase()+" +"+hour;
+   const ms=base===null?null:base+hour*3600000;
+   const approx=ms===null?null:pacific(ms);
+   const exact=latest&&latest[1]===v&&latest[2]===key.toUpperCase()&&+latest[3]===hour
+    ?clockMinutes(latest[4]+":"+(latest[5]||"00")+" "+latest[6]):null;
+   // A rounded +hour can straddle midnight. Only match a logged summary
+   // when it falls within the same shot window.
+   const logged=exact===null?null:shotInstant(day,exact);
+   if(logged!==null&&ms!==null&&Math.abs(logged-ms)<=31*60000){
+    add(exact,label,reading(v));
+   }else if(approx?.date===day&&ms<=now)add(approx.at,label,reading(v),true);
+   else if(current)add(null,label,reading(v));
+  });
+ }
+ for(const key of ["am","pm"])cycle(data.cycles[key],key,day);
+ const prior=history?.days[1];
+ if(prior?.cycles)cycle(prior.cycles.pm,"pm",prior.date);
+ let note;
+ for(const line of (history?.remarks||"").split(/\\r?\\n/)){
+  const m=/^((?:0?[1-9]|1[0-2]):[0-5]\\d [AP]M):\\s*(.*)$/i.exec(line);
+  if(m||!note){
+   if(!line.trim())continue;
+   note={at:m?clockMinutes(m[1]):null,label:"Remark",value:m?m[2]:line};
+   rows.push(note);
+  }else note.value+="\\n"+line;
+ }
+ return rows.sort((a,b)=>(a.at??1440)-(b.at??1440));
+}
+function drawJournal(data,history){
+ const box=$("timeline"),rows=timelineRows(data,history);
+ box.replaceChildren();
+ for(const timed of [true,false]){
+  const list=element("ol",undefined,"events");
+  for(const event of rows){
+   if((event.at!==null)!==timed)continue;
+   const item=element("li",undefined,event.estimated?"estimated":"");
+   const clock=element("span",timed?clockLabel(event.at):"","eventTime");
+   if(event.estimated)clock.append(element("small","Estimated"));
+   const body=element("div");
+   body.append(element("span",event.label,"eventLabel"),element(event.label==="Remark"?"em":"span",event.value,"eventValue"));
+   item.append(clock,body);
+   list.append(item);
+  }
+  if(!list.childElementCount)continue;
+  if(!timed)box.append(element("h3","Time unavailable"));
+  box.append(list);
+ }
+ if(!rows.length&&history)box.textContent="No entries recorded today.";
+}
+async function loadJournal(){
+ const revision=++journalRevision,data=journalData;
+ $("timeline").textContent="";
+ if(!data||!$("journal").open||document.hidden)return;
+ const current=()=>revision===journalRevision&&data.date===clockDay()&&!document.hidden&&$("journal").open;
+ if(!current())return;
+ const status=$("today");
+ try{
+  drawJournal(data);
+  status.textContent="Checking remarks and overnight readings…";
+  const r=await request("care_week",undefined,config,{days:7});
+  if(!current())return;
+  if(!r.success||r.date!==data.date||!r.days[0]?.cycles)throw Error();
+  if(["am","pm"].some(k=>["dose","glucose","time","readings"].some(field=>
+    JSON.stringify(r.days[0].cycles[k][field])!==JSON.stringify(data.cycles[k][field])))){
+   $("timeline").textContent="";
+   status.textContent="The sheet changed. Refresh to see today’s entries.";
+   return;
+  }
+  drawJournal(data,r);
+  status.textContent=r.days[1]?.missing?"Yesterday’s evening cycle unavailable.":"";
+ }catch{
+  if(current())status.textContent="Timeline incomplete. Refresh or check the sheet.";
+ }
+}
 function paint(id,msg){$(id).textContent=msg;summary(id,msg)}
 async function refresh(){
  if(busy||!config)return;
@@ -553,6 +695,7 @@ async function refresh(){
 async function refreshInside(){
  $("vial").hidden=true;
  try{await updateDashboard()}catch{
+  clearJournal();
   invalidate();
   showCycles(null,"stale");
   $("today").textContent="Unverified";
@@ -562,6 +705,7 @@ async function refreshInside(){
  }
 }
 async function updateDashboard(){
+ clearJournal();
  clearWeek();
  $("setupStatus").textContent="Checking the sheet…";
  const day=clockDay(), start=Date.now(), old=cached();
@@ -587,11 +731,9 @@ async function updateDashboard(){
   $("vial").textContent=vialLabel(r.vialOpened,day);
   $("vial").hidden=!$("vial").textContent;
   showCycles(snapshot.today,"fresh");
-  $("today").textContent=[r.date,...["am","pm"].map(k=>{
-   const c=r.cycles[k];
-   return k.toUpperCase()+" · Pre-shot "+(c.glucose||"—")+" · Insulin "+(c.dose||"—")+" "+c.time+
-   c.readings.map((v,j)=>v?" · +"+(j+1)+" "+v:"").join("");
-  })].join(String.fromCharCode(10));
+  journalData={...snapshot.today,glucose:g};
+  $("today").textContent="";
+  if($("journal").open)loadJournal();
  }else{
   showCycles(fresh&&old?.today||null,"stale");
   $("today").textContent=r.success?"Check the sheet date and timezone.":r.message;
@@ -617,6 +759,8 @@ async function updateDashboard(){
 $("settingsBtn").addEventListener("click",()=>{
  $("setup").showModal();
 });
+$("journal").addEventListener("toggle",loadJournal);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)clearJournal()});
 $("clearSaved").onclick=()=>{invalidate();$("setupStatus").textContent="Saved dashboard cleared. The next successful refresh will save a new copy."};
 $("done").onclick=()=>$("setup").close();
 $("syncBtn").addEventListener("click",()=>config?refresh():restore());
@@ -654,6 +798,7 @@ document.querySelectorAll(".entry").forEach(form=>form.addEventListener("submit"
    input.value="";
    form.closest("dialog").close();
    if(!remark)await refreshInside();
+   else if($("journal").open)loadJournal();
   }
  }catch(e){setStatus(status,e.message+" Check the sheet before retrying.",false)}
  finally{input.disabled=false;setBusy(false);if($("week").open&&!$("weekState").textContent&&!$("weekData").childElementCount)loadWeek()}
