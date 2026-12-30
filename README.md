@@ -24,7 +24,7 @@ Open the private Site in Safari, sign in and choose Share → Add to Home Screen
 
 Keep the Site owner-only. Existing users retain their encrypted R2 connection. Preserve BUCKET and CONNECTION_KEY across releases. For a fresh installation or to replace the saved connection, set all three private runtime values together: PWA_OWNER_ID (the authenticated Sites user ID), PWA_EXEC_URL (the existing Apps Script web app URL) and PWA_TOKEN (matching the Script Property). This override only serves that identity. Removing all three restores the prior encrypted connection if it exists. Revoke obsolete tokens in Apps Script.
 
-The dashboard displays the latest records and today's AM/PM entries. A checkmark describes sheet data only. Open **Today’s entries** for the daily record and **Settings** for sync status and refresh. Tap an empty field to open its entry form. Log shots immediately after giving them. The app never queues offline writes.
+The dashboard displays the latest records and today's AM/PM entries. Verified blank fields show **+ Add**. Recorded values replace that action. Open **Today’s entries** for the daily record and **Settings** for sync status and refresh. Tap an empty field to open its entry form. Log shots immediately after giving them. The app never queues offline writes.
 
 ### Saved dashboard
 
@@ -34,7 +34,7 @@ The browser stores this summary in local storage across sessions. Use **Settings
 
 ### Lantus vial age
 
-Put `NEW LANTUS VIAL OPENED` in column B on a separate banner row. Column A of the row immediately below must contain the opening date. Keep the dated rows intact. After a fresh sync, the app shows the latest matching opening date and elapsed calendar days under **Add a remark**. It checks the current and previous annual tabs. It ignores ordinary remarks and future dates. On the opening day it shows **Opened today**. This is a date tracker only.
+Put `NEW LANTUS VIAL OPENED` in column B on a separate banner row. Column A of the row immediately below must contain the opening date. Keep the dated rows intact. After a fresh sync, the app shows the latest matching opening date and elapsed calendar days in **Settings**. It checks the current and previous annual tabs. It ignores ordinary remarks and future dates. On the opening day it shows **Opened today**. This is a date tracker only.
 
 ## Shortcuts
 
@@ -114,4 +114,4 @@ Use Node.js 22+ and [enable the Apps Script API](https://script.google.com/home/
 
 Open **Glucose history** and choose 7 or 14 days. Tap a date on the chart to see both pre-shot values. The private PWA-only `care_week` action defaults to seven days. If the app falls back to seven days, deploy the updated `Code.gs` as a new version of your existing Apps Script deployment. Dots and squares show recorded morning and evening pre-shot glucose by sheet date. Missing readings leave gaps. Daily rows include insulin entries and mid-cycle readings in cycle order. A dash means the cell is empty. Confirm ambiguous records in the sheet.
 
-Today's remarks appear as plain text in the expanded view. The weekly response stays out of the saved dashboard. Under **Add a remark**, tap a topic to insert an editable label. Enter the details yourself and review them before saving. Medication prompts never create an insulin entry or infer administration.
+Today's remarks appear as plain text in the expanded view. The weekly response stays out of the saved dashboard. Under **Add remark**, tap a topic to insert an editable label. Enter the details yourself and review them before saving. Medication prompts never create an insulin entry or infer administration.

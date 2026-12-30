@@ -37,12 +37,39 @@ test('only confirmed blank fields offer an add button',()=>{
  c.showCycles(row,'fresh');
  assert.deepEqual(buttons(),['pm1']);
  assert.equal(nodes.am1value.hidden,false);
- assert.equal(nodes.amtick.textContent,'✓');
+ assert.equal(nodes.amtick,undefined);
  c.showCycles(row,'stale');
  assert.deepEqual(buttons(),[]);
- assert.equal(nodes.amtick.textContent,'');
+ assert.equal(nodes.am0value.hidden,false);
  row.cycles.pm.time='7:30 PM';
  c.showCycles(row,'fresh');
  assert.deepEqual(buttons(),[]);
- assert.equal(nodes.pmtick.textContent,'');
+ assert.equal(nodes.pm1value.hidden,false);
+});
+
+test('dashboard typography includes values, timestamps, and controls in the serif family',async()=>{
+ const css=await (await worker.fetch(new Request('https://example.org/style.css'))).text();
+ assert.match(css,/Baskerville,.*Georgia,.*serif/);
+ assert.doesNotMatch(css,/system-ui|sans-serif/);
+ assert.match(css,/button,input,textarea\{font:inherit/);
+ const html=await (await worker.fetch(new Request('https://example.org/'))).text();
+ assert.match(html,/<dialog id="setup"[^]*?id="vial"[^]*?<\/dialog>/);
+ assert.match(html,/<div class="actions">.*Log mid-cycle.*Add remark<\/button><\/div>/);
+});
+
+test('only verified insulin times get a live age and estimates retain their qualifier',()=>{
+ const output={};
+ const el=(tag,textContent,className)=>({tag,textContent,className,dataset:{},children:[],append(...items){this.children.push(...items)}});
+ const c=vm.createContext({$:id=>output[id]=el('output'),clockDay:()=>'2026-12-30',element:el});
+ vm.runInContext(js.slice(js.indexOf('function compact('),js.indexOf('let weekRevision')),c);
+ c.summary('lastGlucose','Last glucose reading was 219 at AM plus 6, logged at 1:30 PM today.');
+ const detail=output.bgStat.children[2];
+ assert.equal(detail.textContent,'1:30 PM');
+ assert.equal(detail.children.length,0);
+ c.summary('lastGlucose','Last glucose reading was 219 at AM plus 6, around 1 PM today.');
+ assert.equal(output.bgStat.children[2].textContent,'AM +6 · ~1 PM');
+ c.summary('lastInsulin','Last recorded insulin was 2.50 units at 7:29 AM today.');
+ const clock=output.doseStat.children[2];
+ assert.equal(clock.textContent,'7:29 AM');
+ assert.equal(clock.children[0].dataset.clock,'7:29 AM');
 });
