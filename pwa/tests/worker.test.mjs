@@ -1,3 +1,4 @@
+import {inflateSync} from 'node:zlib';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import app from '../scripts/test-worker.mjs';
@@ -243,7 +244,7 @@ test('journal dividers are decorative and the browser favicon is a separate RGBA
  assert.match(page,/class="accent stem" aria-hidden="true">[^]*?<\/svg><\/div><div class="cycle pm">/);
  assert.match(page,/class="accent sparkle" aria-hidden="true">[^]*?<\/svg><\/div><div class="actions">/);
  assert.ok(page.includes('</details><div class="hairline" aria-hidden="true"></div><details'));
- assert.match(page,/rel="apple-touch-icon" href="\/portrait-192.png"/);
+ assert.match(page,/rel="apple-touch-icon" href="\/croissant-home-192.png"/);
  assert.match(page,/rel="icon" type="image\/png" sizes="64x64" href="\/croissant-face-v2.png"/);
  for(const path of ['/croissant.png','/croissant-face-v2.png']){
   const res=await worker.fetch(new Request(origin+path));
@@ -264,16 +265,7 @@ test('request timing separates setup and Google without exposing request data',a
  assert.match(result.headers.get('server-timing'),/^connection;dur=\d+, google;dur=\d+, body;dur=\d+$/);
 });
 
-test('ICO fallback embeds the same transparent cat as the versioned tab icon',async()=>{
- const {inflateSync}=await import('node:zlib');
- const res=await worker.fetch(new Request(origin+'/favicon.ico'));
- assert.equal(res.headers.get('content-type'),'image/x-icon');
- const ico=Buffer.from(await res.arrayBuffer());
- const png=Buffer.from(await (await worker.fetch(new Request(origin+'/croissant-face-v2.png'))).arrayBuffer());
- assert.equal(ico.readUInt16LE(2),1);
- assert.equal(ico.readUInt16LE(4),1);
- assert.equal(ico.readUInt32LE(14),png.length);
- assert.deepEqual(ico.subarray(ico.readUInt32LE(18)),png);
+function assertTransparentCorner(png){
  const blocks=[];
  for(let i=8;i<png.length;){
   const n=png.readUInt32BE(i);
@@ -283,4 +275,33 @@ test('ICO fallback embeds the same transparent cat as the versioned tab icon',as
  // All PNG filters leave the first pixel of the first row unchanged.
  assert.equal(png[24],8);
  assert.equal(inflateSync(Buffer.concat(blocks))[4],0);
+}
+
+test('ICO fallback embeds the same transparent cat as the versioned tab icon',async()=>{
+ const res=await worker.fetch(new Request(origin+'/favicon.ico'));
+ assert.equal(res.headers.get('content-type'),'image/x-icon');
+ const ico=Buffer.from(await res.arrayBuffer());
+ const png=Buffer.from(await (await worker.fetch(new Request(origin+'/croissant-face-v2.png'))).arrayBuffer());
+ assert.equal(ico.readUInt16LE(2),1);
+ assert.equal(ico.readUInt16LE(4),1);
+ assert.equal(ico.readUInt32LE(14),png.length);
+ assert.deepEqual(ico.subarray(ico.readUInt32LE(18)),png);
+ assertTransparentCorner(png);
+});
+
+test('Home Screen and manifest use the transparent portrait at both declared sizes',async()=>{
+ const get=path=>worker.fetch(new Request(origin+path));
+ const page=await (await get('/')).text();
+ const manifest=await (await get('/manifest.webmanifest')).json();
+ assert.deepEqual(manifest.icons.map(icon=>icon.src),['/croissant-home-192.png','/croissant-home-512.png']);
+ assert.ok(page.includes('rel="apple-touch-icon" href="'+manifest.icons[0].src+'"'));
+ for(const icon of manifest.icons){
+  const response=await get(icon.src);
+  const png=Buffer.from(await response.arrayBuffer());
+  assert.equal(response.headers.get('content-type'),'image/png');
+  assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),icon.sizes);
+  assert.equal(png[24],8);
+  assert.equal(png[25],6);
+  assertTransparentCorner(png);
+ }
 });
