@@ -99,10 +99,23 @@ test('30-day report retains missing dates, explicit skips, repeated tests and pl
  const report=c.vetPreview(rows);
  const flat=node=>[node,...node.cells.flatMap(flat)];
  const nodes=flat(report);
- assert.equal(report.cells.length,5);
- assert.equal(nodes.filter(n=>n.tag==='tr').length,35);
- assert.equal(nodes.filter(n=>n.text==='AM +6 · 152').length,2);
+ assert.equal(report.cells.length,2);
+ assert.equal(nodes.filter(n=>n.tag==='tr').length,31);
+ assert.equal(nodes.filter(n=>n.tag==='span'&&n.text===152).length,2);
  assert.ok(nodes.some(n=>n.text==='Skipped'));
  assert.ok(nodes.some(n=>n.textContent==='Sheet row unavailable'));
  assert.ok(nodes.some(n=>n.text==='Dec 30 · <b>sample</b>'));
+});
+
+test('vet bands and summary include repeats and exclude blanks, invalid readings and skipped shots',()=>{
+ const c=vm.createContext({});
+ vm.runInContext(clientSource('report'),c);
+ for(const [i,pair] of [[1,49],[50,99],[100,199],[200,299],[300,399],[400,499],[500,650]].entries())
+  for(const v of pair)assert.equal(c.reportBand(v),'band'+i);
+ assert.equal(c.reportBand(null),'');
+ const days=[{date:'2026-12-31',points:[100,100,null,201,245].map(value=>({value})),shots:[{time:'7:30 AM',state:'2'},{state:'Skipped'}]}];
+ const stats=c.reportStats(days);
+ assert.equal(stats.n,4);assert.equal(stats.median,150.5);assert.equal(stats.range,'100–245');
+ assert.equal(stats.last.state,'2');
+ assert.equal(c.reportStats([]).median,null);
 });
