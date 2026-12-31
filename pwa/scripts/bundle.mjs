@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
 // Allowlist deployable inputs. Never glob local configs, credentials or tests.
@@ -20,9 +21,14 @@ export function bundle() {
     images, html:read('client/index.html').trimEnd(), css:read('client/style.css'),
     sw:read('client/sw.js'), manifest:read('client/manifest.webmanifest'),
     js:'"use strict";\n'+clientSource('period','session','themes','api','cycles','summary',
-      'reads','history','cache','timeline','dashboard','recovery','forms','lifecycle','main')
+      'reads','history','cache','timeline','dashboard','recovery','forms','lifecycle','updates','main')
   };
+  // Version the exact deployed client, including artwork, without private configuration.
+  const build=createHash('sha256').update(JSON.stringify(resources)).digest('hex').slice(0,16);
+  resources.html=resources.html.replaceAll('BUILD_ID',build);
+  resources.js=resources.js.replace('"use strict";','"use strict";const appBuild="'+build+'";');
   return [
+    'const build='+JSON.stringify(build)+';',
     ...Object.entries(resources).map(([key,value])=>'const '+key+'='+JSON.stringify(value)+';'),
     clientSource('period'),read('worker/connection.js'),read('worker/proxy.js'),read('worker/index.js')
   ].join('\n');

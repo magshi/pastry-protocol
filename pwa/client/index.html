@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-period="PERIOD"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="PAPER"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" crossorigin="use-credentials" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/croissant-twilight-192.png"><link rel="icon" type="image/png" sizes="64x64" href="/croissant-face-v2.png"><link rel="stylesheet" href="/style.css"><title>Croissant</title></head>
+<html lang="en" data-period="PERIOD"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="PAPER"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" crossorigin="use-credentials" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/croissant-twilight-192.png"><link rel="icon" type="image/png" sizes="64x64" href="/croissant-face-v2.png"><link rel="stylesheet" href="/style.css?v=BUILD_ID"><title>Croissant</title></head>
 <body><main>
 <header><picture><source id="scene" type="image/webp" srcset="/journal-PERIOD.webp"><img class="portrait" src="/hero.jpg" width="300" height="350" fetchpriority="high" alt="Croissant"></picture>
 <div class="journalTitle"><h1>Croissant</h1><div class="dayline"><span id="date"></span></div></div><button class="gear" id="settingsBtn" aria-label="Settings" title="Settings"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2 3.5-2 1.8v5l2 1.8-2 3.5-2.4-1.3-2 .9L14 22h-4l-.6-2.6-2-.9L5 19.8l-2-3.5 2-1.8v-5L3 7.7l2-3.5 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.5"/></svg></button><span id="spinner" aria-label="Syncing" role="status"></span></header>
@@ -14,7 +14,11 @@
 <p id="setupStatus" role="status"></p><p class="small" id="lastSync">No successful sync this session.</p>
 <!--sheet-link-->
 <details><summary>Request timings</summary><p class="small">Latest request per type, newest first. Total includes setup and Google. Google includes Apps Script, sheet access and network time.</p><div id="timings"></div></details>
-<button type="button" class="secondary" id="syncBtn">Refresh</button><p class="small">Log insulin only after giving it. The sheet records the current time. Nothing is queued offline.</p><p class="small">This browser remembers today’s dashboard for faster reopening. Saved readings are unverified until the sheet refreshes.</p><button type="button" id="clearSaved" class="secondary">Clear saved dashboard</button></dialog><p id="offline" role="status" hidden>Sheet unavailable. Open Settings to refresh.</p>
+<button type="button" class="secondary" id="syncBtn">Refresh</button><p class="small">Log insulin only after giving it. The sheet records the current time. Nothing is queued offline.</p><p class="small">This browser remembers today’s dashboard for faster reopening. Saved readings are unverified until the sheet refreshes.</p><button type="button" id="clearSaved" class="secondary">Clear saved dashboard</button>
+<h3 class="appVersion">App updates</h3>
+<p id="buildStatus" class="small" role="status"></p>
+<button type="button" class="secondary" id="updateBtn">Check for updates</button></dialog><p id="offline" role="status" hidden>Sheet unavailable. Open Settings to refresh.</p>
+<button type="button" id="updateNotice" hidden>App update available · Review in Settings</button>
 <section id="log" hidden><section class="stats"><div>Last glucose<output id="bgStat">…</output></div><div>Last insulin<output id="doseStat">…</output></div></section><div class="status ok" role="status" id="receipt"></div><section id="recovery" hidden>
 <p role="alert">Save unconfirmed</p><p id="pendingList" tabindex="-1"></p>
 <p>The entry may already be on the sheet. For glucose, check both the year tab and Readings before logging again. Refresh only reads the sheet.</p>
@@ -36,4 +40,4 @@
 </main>
 <dialog id="confirm"><form method="dialog"><h2>Confirm insulin record</h2><p id="confirmText"></p><p class="small">Only confirm if you have already given this exact dose to Croissant.</p><div class="buttonrow"><button class="secondary" value="cancel">Cancel</button><button class="primary" value="confirm">Yes, already given</button></div></form></dialog>
 <dialog id="midConfirm" aria-labelledby="midConfirmTitle"><h2 id="midConfirmTitle">Confirm glucose record</h2><p id="midConfirmText"></p><div class="buttonrow"><button type="button" class="secondary" id="midCancel">Cancel</button><button type="button" class="primary" id="midSave">Save reading</button></div></dialog>
-<script src="/app.js" defer></script></body></html>
+<script src="/app.js?v=BUILD_ID" defer></script></body></html>

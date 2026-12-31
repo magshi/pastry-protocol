@@ -29,6 +29,12 @@ Keep the Site owner-only. Preserve `BUCKET` and `CONNECTION_KEY` across releases
 
 The dashboard displays the latest records and today's AM/PM entries. Verified blank fields show **+ Add**. Recorded values replace that action. Open **Today’s entries** for the daily record and **Settings** for sync status and refresh. Tap an empty field to open its entry form. Log shots immediately after giving them. The app never queues offline writes.
 
+### Home Screen updates
+
+The app compares its build with a small uncached release marker on launch, on return, when the device comes online and every five minutes while visible. This check does not read the spreadsheet. A new client reloads automatically when idle. Open entries, unsaved remarks, pending saves and confirmations prevent automatic navigation. A visible receipt or expanded history also waits for you to choose **Settings → Update app**. Use **Settings → Check for updates** to check manually. A failed check leaves the current page intact.
+
+For an older installation without that control, first finish any entries and verify any uncertain saves. Close the standalone app from the app switcher and reopen the same Home Screen icon to load the new client. Home Screen icon artwork is managed separately by iOS.
+
 ### Saved dashboard
 
 After verifying the connection, the app can show the last saved summary and AM/PM values from the same Pacific calendar day while it checks the sheet. The timestamp shows when the last refresh started. Insulin and pre-shot entry buttons stay unavailable until today's row is verified. The first load on a device still needs a sheet read. The script normally reads seven days of values and notes and falls back to full history when necessary.
