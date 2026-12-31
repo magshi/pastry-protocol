@@ -254,3 +254,12 @@ test('journal dividers are decorative and the browser favicon is a separate RGBA
   assert.equal(png[25],6);
  }
 });
+
+test('request timing separates setup and Google without exposing request data',async t=>{
+ const timed={fetch:r=>app.fetch(r,{PWA_OWNER_ID:"mock-owner",PWA_EXEC_URL:endpoint,PWA_TOKEN:"mock"})};
+ const status=await timed.fetch(req({action:'connection_status'}));
+ assert.match(status.headers.get('server-timing'),/^connection;dur=\d+$/);
+ t.mock.method(globalThis,'fetch',async()=>Response.json({success:false,message:'test'}));
+ const result=await timed.fetch(req({action:'today'}));
+ assert.match(result.headers.get('server-timing'),/^connection;dur=\d+, google;dur=\d+, body;dur=\d+$/);
+});

@@ -14,6 +14,17 @@ function projectCycles(source){
  return cycles;
 }
 async function proxy(request,env){
+  const timing=[];
+  async function measure(name,operation){
+    const start=Date.now();
+    try{return await operation()}
+    finally{timing.push(name+";dur="+Math.max(0,Date.now()-start))}
+  }
+  const response=await handleLog(request,env,measure);
+  if(timing.length)response.headers.set("Server-Timing",timing.join(", "));
+  return response;
+}
+async function handleLog(request,env,measure){
   if(!request.headers.get("oai-authenticated-user-id"))return err("Sign in to open your private logger.",401);
   if(request.headers.get("Origin")!==new URL(request.url).origin)return err("Invalid request origin.",403);
   if(request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="application/json")return err("Invalid request format.");
@@ -22,7 +33,7 @@ async function proxy(request,env){
   if("endpoint" in p||"token" in p||p.action==="connect"||p.action==="disconnect")
     return err("Connection settings are managed on the server.");
   try{
-    const saved=await connection(env,request.headers.get("oai-authenticated-user-id"));
+    const saved=await measure("connection",()=>connection(env,request.headers.get("oai-authenticated-user-id")));
     if(p.action==="connection_status")return json({
       ...(saved&&p.cache===true?{scope:saved.scope,deploymentTail:new URL(saved.endpoint).pathname.split("/")[3].slice(-8)}:{}),
       success:!!saved,message:saved?"Connected":"Setup required"
@@ -58,14 +69,14 @@ async function proxy(request,env){
     }
   }
   try{
-    let upstream=await fetch(url.href,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),redirect:"manual",signal:AbortSignal.timeout(20000)});
+    let upstream=await measure("google",()=>fetch(url.href,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),redirect:"manual",signal:AbortSignal.timeout(20000)}));
     if([302,303].includes(upstream.status)){
       const location=upstream.headers.get("Location");if(!location)return err("Google returned an unexpected response. Check the sheet before retrying.",502);
       const target=new URL(location,url);if(target.origin!=="https://script.googleusercontent.com"||target.username||target.password)return err("Google returned an unexpected redirect. Check your deployment settings.",502);
-      upstream=await fetch(target.href,{method:"GET",redirect:"manual",signal:AbortSignal.timeout(20000)});
+      upstream=await measure("redirect",()=>fetch(target.href,{method:"GET",redirect:"manual",signal:AbortSignal.timeout(20000)}));
     }
     if(!upstream.ok)return err("Google did not return a successful response. Check the sheet before retrying.",502);
-    const r=await upstream.json();if(typeof r.success!=="boolean"||typeof r.message!=="string")return err("Unexpected Apps Script response. Check the sheet before retrying.",502);
+    const r=await measure("body",()=>upstream.json());if(typeof r.success!=="boolean"||typeof r.message!=="string")return err("Unexpected Apps Script response. Check the sheet before retrying.",502);
     const result={success:r.success,message:r.message.slice(0,2000),already_recorded:r.already_recorded===true};
     if(p.action==="mid_cycle"&&p.stage==="preview"&&r.success){
       if(!validPreview(r))return err("Apps Script returned an invalid mid-cycle preview. Nothing was committed.",502);

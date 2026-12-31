@@ -121,6 +121,10 @@ Open **Glucose history** and choose 7 or 14 days. Tap a date on the chart to see
 
 Today's remarks appear as plain text in the expanded view. The weekly response stays out of the saved dashboard. Under **Add remark**, tap a topic to insert an editable label. Enter the details yourself and review them before saving. Medication prompts never create an insulin entry or infer administration.
 
+### Request timings
+
+Open **Settings → Request timings** after refreshing. The most recent request of each type stays in memory until reload. Setup is the Worker connection lookup. Google includes the Apps Script call, sheet operations and response retrieval. Compare it with elapsedMs in Apps Script executions to investigate slow requests. A timeout can occur before the breakdown arrives. No extra sheet reads are made.
+
 ### Daily timeline
 
 Expand **Today’s entries** for readings, insulin and remarks in Pacific time. A hollow dot and *Estimated* mark times calculated from a recorded shot and a cycle hour. A solid dot marks a recorded time, which may be when an entry was logged. The timeline groups entries without a reliable clock time separately. It checks the previous evening cycle for readings after midnight. If the timeline is incomplete or the sheet changed, refresh and check the spreadsheet before logging.
