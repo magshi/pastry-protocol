@@ -2,7 +2,11 @@
 const {execFileSync}=require('node:child_process');
 const {readFileSync}=require('node:fs');
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:64*1024*1024});
-function sensitive(path,body){
+function sensitive(path,body,historyBlob=''){
+  // PR #53 used a synthetic sheet ID. Remove only that literal from the
+  // original test blob during history scans. Keep scanning the rest.
+  if(path==='pwa/tests/updates.test.mjs' && historyBlob==='0e0a59ade5742b7b2cd76401e4fb48a23e17d871')
+    body=body.replace("private-test-sheet-id-12345","mock");
   return /(^|\/)(\.clasp(rc)?\.json|\.env(\..+)?|hosting\.json|[^/]*\.csv)$/i.test(path)
     || /(?:script\.google\.com\/macros\/s\/|docs\.google\.com\/spreadsheets\/d\/)[\w-]{25,}/.test(body)
     || /(?:SIRI_TOKEN|PWA_TOKEN|API_TOKEN|CONNECTION_KEY|SPREADSHEET_ID|CARE_SHEET_ID|token|scriptId)["']?\s*[:=,]\s*["'](?!REPLACE_WITH_)[\w-]{20,}/i.test(body)
@@ -23,7 +27,7 @@ if(require.main===module){
      if(seen.has(path+sha))continue;
      seen.add(path+sha);
      const body=ref?git('cat-file','blob',sha):readFileSync(path,'utf8');
-     if(sensitive(path,body)){
+     if(sensitive(path,body,sha)){
        console.error('Review possible private material',JSON.stringify(path),ref||'working tree');
        process.exitCode=1;
      }
