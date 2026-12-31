@@ -85,6 +85,12 @@ async function handleLog(request,env,measure){
     }
     if(p.action==="today"&&r.success){
       result.date=r.date;
+      // Older deployments omit this. Never forward arbitrary metadata.
+      const info=r.diagnostics;
+      if(typeof info?.version==="string"&&/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(info.version)
+          &&["full","compact"].includes(info.layout)){
+        result.diagnostics={version:info.version,layout:info.layout};
+      }
       if(typeof r.vialOpened==="string" && /^\d{4}-\d{2}-\d{2}$/.test(r.vialOpened) && r.vialOpened<=r.date)
         result.vialOpened=r.vialOpened;
       result.cycles=projectCycles(r.cycles);

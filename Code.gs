@@ -13,6 +13,8 @@ function timezone() {
   if (!configuredZone) configuredZone = PropertiesService.getScriptProperties().getProperty('TIMEZONE') || 'America/Los_Angeles';
   return configuredZone;
 }
+// Bump for each Code.gs release. Independent of Google's deployment number.
+const SCRIPT_RELEASE = '2.2.0';
 const HEADER = 6;
 const FIRST = 7;
 const CYCLES = { am: { bg: 2, dose: 3, time: 4 }, pm: { bg: 16, dose: 17, time: 18 } };
@@ -574,6 +576,7 @@ function overview(ss, now) {
     if (at) preshotTimes[key]=Utilities.formatDate(at,timezone(),'h:mm a');
   }
   return todayStatus(row, {
+    diagnostics: {version:SCRIPT_RELEASE, layout:row.compact?'compact':'full'},
     preshotTimes,
     vialOpened:vial.opened || null,
     glucose: glucoseSummary(rows, now),

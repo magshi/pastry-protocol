@@ -128,3 +128,38 @@ test('history distinguishes access, timeout and date errors without echoing shee
   assert.match(el.weekState.textContent,expected);
  }
 });
+
+test('diagnostics use only the fresh read, never a cache or prior layout on failure',async()=>{
+ const el={},calls=[],cycle={readings:Array(11).fill(''),dose:'',time:'',glucose:''};
+ let stored;
+ const success={success:true,message:'ok'};
+ const response={...success,date:'2027-01-01',cycles:{am:cycle,pm:cycle},glucose:success,insulin:success,
+  diagnostics:{version:'2.2.0',layout:'compact'}};
+ const c=vm.createContext({clearWeek(){},clockDay:()=>response.date,$:id=>el[id]??={},summary(){},showCycles(){},
+  localStorage:{getItem:()=>stored,setItem:(_,s)=>stored=s,removeItem:()=>stored=null},
+  request:async action=>{calls.push(action);return response}});
+ vm.runInContext(code+';scope="mock"',c);
+ await c.refreshInside();
+ assert.equal(el.diagHealth.textContent,'Verified');
+ assert.equal(el.diagVersion.textContent,'v2.2.0');
+ assert.equal(el.diagLayout.textContent,'2027 · Compact');
+ assert.equal(el.diagTimes.textContent,'Units cell notes');
+ assert.ok(!stored.includes('compact'));
+ const sync=el.lastSync.textContent;
+ response.diagnostics.layout='full';response.insulin={success:false,message:'check'};
+ await c.refreshInside();
+ assert.equal(el.diagHealth.textContent,'Partial');
+ assert.equal(el.diagTimes.textContent,'Time columns');
+ delete response.diagnostics;
+ await c.refreshInside();
+ assert.equal(el.diagVersion.textContent,'Not reported');
+ assert.match(el.diagHint.textContent,/Update/);
+ response.success=false;response.message='Sheet busy.';
+ const pending=c.refreshInside();
+ assert.equal(el.diagHealth.textContent,'Checking…');
+ await pending;
+ assert.equal(el.diagLayout.textContent,'Unverified');
+ assert.equal(el.diagHealth.textContent,'Unverified');
+ assert.equal(el.lastSync.textContent,sync);
+ assert.deepEqual(calls,Array(4).fill('today'));
+});
