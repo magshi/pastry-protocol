@@ -244,8 +244,8 @@ test('journal dividers are decorative and the browser favicon is a separate RGBA
  assert.match(page,/class="accent sparkle" aria-hidden="true">[^]*?<\/svg><\/div><div class="actions">/);
  assert.ok(page.includes('</details><div class="hairline" aria-hidden="true"></div><details'));
  assert.match(page,/rel="apple-touch-icon" href="\/portrait-192.png"/);
- assert.match(page,/rel="icon" type="image\/png" sizes="64x64" href="\/croissant.png"/);
- for(const path of ['/croissant.png','/favicon.ico']){
+ assert.match(page,/rel="icon" type="image\/png" sizes="64x64" href="\/croissant-face-v2.png"/);
+ for(const path of ['/croissant.png','/croissant-face-v2.png']){
   const res=await worker.fetch(new Request(origin+path));
   assert.equal(res.headers.get('content-type'),'image/png');
   const png=Buffer.from(await res.arrayBuffer());
@@ -262,4 +262,25 @@ test('request timing separates setup and Google without exposing request data',a
  t.mock.method(globalThis,'fetch',async()=>Response.json({success:false,message:'test'}));
  const result=await timed.fetch(req({action:'today'}));
  assert.match(result.headers.get('server-timing'),/^connection;dur=\d+, google;dur=\d+, body;dur=\d+$/);
+});
+
+test('ICO fallback embeds the same transparent cat as the versioned tab icon',async()=>{
+ const {inflateSync}=await import('node:zlib');
+ const res=await worker.fetch(new Request(origin+'/favicon.ico'));
+ assert.equal(res.headers.get('content-type'),'image/x-icon');
+ const ico=Buffer.from(await res.arrayBuffer());
+ const png=Buffer.from(await (await worker.fetch(new Request(origin+'/croissant-face-v2.png'))).arrayBuffer());
+ assert.equal(ico.readUInt16LE(2),1);
+ assert.equal(ico.readUInt16LE(4),1);
+ assert.equal(ico.readUInt32LE(14),png.length);
+ assert.deepEqual(ico.subarray(ico.readUInt32LE(18)),png);
+ const blocks=[];
+ for(let i=8;i<png.length;){
+  const n=png.readUInt32BE(i);
+  if(png.toString('ascii',i+4,i+8)==='IDAT')blocks.push(png.subarray(i+8,i+8+n));
+  i+=n+12;
+ }
+ // All PNG filters leave the first pixel of the first row unchanged.
+ assert.equal(png[24],8);
+ assert.equal(inflateSync(Buffer.concat(blocks))[4],0);
 });

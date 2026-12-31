@@ -26,7 +26,7 @@ export default {
       return request.method === "POST" ? proxy(request,env) : err("Method not allowed.",405);
     }
     if (!["GET","HEAD"].includes(request.method)) return err("Method not allowed.",405);
-    const image = path === "/favicon.ico" ? "/croissant.png" : path;
+    const image = path === "/croissant-face-v2.png" ? "/croissant.png" : path;
     if (Object.hasOwn(images,image)) {
       const [bytes, type] = images[image];
       return respond(Uint8Array.from(atob(bytes), c=>c.charCodeAt(0)),type);
