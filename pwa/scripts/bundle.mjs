@@ -15,7 +15,7 @@ export function bundle() {
     images, html:read('client/index.html').trimEnd(), css:read('client/style.css'),
     sw:read('client/sw.js'), manifest:read('client/manifest.webmanifest'),
     js:'"use strict";\n'+clientSource('period','session','themes','api','cycles','summary',
-      'history','cache','timeline','dashboard','forms','main')
+      'reads','history','cache','timeline','dashboard','forms','lifecycle','main')
   };
   return [
     ...Object.entries(resources).map(([key,value])=>'const '+key+'='+JSON.stringify(value)+';'),

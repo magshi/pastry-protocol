@@ -106,7 +106,7 @@ async function loadJournal(){
  try{
   drawJournal(data);
   status.textContent="Checking remarks and overnight readings…";
-  const r=await request("care_week",undefined,config,{days:7});
+  const r=await readHistory(7,true);
   if(!current())return;
   if(!r.success||r.date!==data.date||!r.days[0]?.cycles)throw Error();
   if(["am","pm"].some(k=>["dose","glucose","time","readings"].some(field=>

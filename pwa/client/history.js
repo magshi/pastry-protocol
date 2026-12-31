@@ -68,7 +68,7 @@ async function loadWeek(){
  const version=weekRevision,day=clockDay();
  $("weekState").textContent="Reading the sheet…";
  try{
-  const r=await request("care_week",undefined,config,{days:period});
+  const r=await readHistory(period);
   if(version!==weekRevision)return;
   if(!r.success)throw Error(r.message);
   if(r.date!==day||day!==clockDay())throw Error("History date mismatch");

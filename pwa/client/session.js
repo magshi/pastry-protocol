@@ -3,7 +3,8 @@ const key="croissant-connection-v1";
 let deploymentTail="", config=null, busy=false, pendingRemark=null;
 function setStatus(el, message, good){el.textContent=message;el.className="status "+(good?"ok":"error")}
 function clockDay(){return new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
-function render(){ $("date").textContent=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"long",month:"long",day:"numeric"}).format(new Date());$("connection").textContent=config?"Connection saved"+(deploymentTail?" · Deployment …"+deploymentTail:""):"Not connected";$("log").hidden=!config;$("offline").hidden=!!config; }
+function journalDate(){return new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",weekday:"long",month:"long",day:"numeric"}).format(new Date())}
+function render(){ $("date").textContent=journalDate();$("connection").textContent=config?"Connection saved"+(deploymentTail?" · Deployment …"+deploymentTail:""):"Not connected";$("log").hidden=!config;$("offline").hidden=!!config; }
 async function restore(){
  if(busy)return;
  $("setupStatus").textContent="Checking connection…";

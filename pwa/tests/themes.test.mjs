@@ -34,7 +34,7 @@ test('returning to a form defers the change until close',()=>{
   const ctx=vm.createContext({document,$:()=>scene,Date:class extends Date{constructor(){super('2026-01-01T08:00Z')}}});
   vm.runInContext(code,ctx);
   document.hidden=false;
-  events.visibilitychange();
+  ctx.syncScene();
   assert.equal(dataset.period,'evening');
   open=false;
   events.close();

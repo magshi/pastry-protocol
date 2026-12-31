@@ -8,6 +8,5 @@ function syncScene(date = new Date()) {
   scene.srcset = "/journal-" + period + ".webp";
   document.querySelector('meta[name="theme-color"]').content = paper[period];
 }
-document.addEventListener("visibilitychange",()=>syncScene());
 document.addEventListener("close",()=>syncScene(),true);
 syncScene();
