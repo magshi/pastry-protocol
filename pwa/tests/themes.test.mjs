@@ -42,3 +42,24 @@ test('returning to a form defers the change until close',()=>{
   assert.equal(scene.srcset,'/journal-night.webp');
   assert.equal(meta.content,'#030d1e');
 });
+
+test('text and form controls retain readable contrast in all four palettes',async()=>{
+ const css=await (await get('/style.css')).text();
+ const vars=block=>Object.fromEntries([...block.matchAll(/--([a-z]+):#([a-f0-9]{6})/g)].map(m=>m.slice(1)));
+ function lum(hex){
+  const parts=hex.match(/../g).map(p=>parseInt(p,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+  return parts[0]*.2126+parts[1]*.7152+parts[2]*.0722;
+ }
+ for(const theme of ['morning','afternoon','evening','night']){
+  const palette=vars(css.split('}')[0]);
+  for(const rule of css.split('}')){
+   if(rule.includes('[data-period="'+theme+'"]{'))Object.assign(palette,vars(rule));
+  }
+  assert.equal('#'+palette.paper,vm.runInNewContext(clientSource('period')+'paper.'+theme));
+  for(const bg of [palette.paper,palette.panel||'301d2b']){
+   for(const fg of ['ink','rose','muted','gold']){
+    assert.ok((lum(palette[fg])+.05)/(lum(bg)+.05)>=4.5,theme+' '+fg);
+   }
+  }
+ }
+});

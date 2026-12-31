@@ -52,3 +52,19 @@ test('blocked session storage still prevents a blind retry',async()=>{
  for(let i=0;i<2;i++)await c.submitOnce('mid_cycle',201,{},'2026-12-30');
  assert.equal(calls,1);
 });
+test('a form opened before January 1 cannot log a new day by accident',async()=>{
+ let day='2026-12-31',submit,status;
+ const form={dataset:{},querySelector:()=>({value:'123',focus(){}}),addEventListener:(name,fn)=>submit=fn};
+ const c=vm.createContext({clockDay:()=>day,needsReview:()=>false,busy:false,setStatus:(_,s)=>status=s,
+  document:{querySelectorAll:()=>[form]}});
+ // Run the opening and submission handlers without rendering unrelated dialogs.
+ const source=clientSource('forms');
+ vm.runInContext(source.slice(0,source.indexOf('function bind'))+source.slice(source.indexOf('document.querySelectorAll(".entry")')),c);
+ for(const action of ['am_preshot','pm_insulin','remarks']){
+  form.dataset.action=action;day='2026-12-31';
+  c.toggleForm({showModal(){}},form);
+  day='2027-01-01';status='';
+  await submit({preventDefault(){}});
+  assert.match(status,/date changed/);
+ }
+});

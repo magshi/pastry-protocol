@@ -1,6 +1,7 @@
 function toggleForm(dialog,f){
   if(busy||needsReview(f.dataset.action))return;
   f.querySelector(".status").textContent="";
+  f.dataset.openedDay=clockDay();
   dialog.showModal();
   f.querySelector("input,textarea").focus();
  }
@@ -59,9 +60,14 @@ document.querySelectorAll(".entry").forEach(form=>form.addEventListener("submit"
  e.preventDefault();if(busy)return;
  const action=form.dataset.action,input=form.querySelector("input,textarea"),status=form.querySelector(".status"),raw=input.value.trim(),insulin=action.endsWith("insulin"),remark=action==="remarks",mid=action==="mid_cycle",value=remark?raw:Number(raw),cycle=action.startsWith("am")?"morning":"evening";
  if(needsReview(action))return;
+ const entryDay=clockDay();
+ if(!mid&&form.dataset.openedDay!==entryDay){
+  setStatus(status,"The date changed. Close and reopen this form to log for today.",false);
+  return;
+ }
  if(remark){if(!raw||raw.length>2000){setStatus(status,"Enter a remark of 1–2,000 characters.",false);return}}
- else if(!(insulin?/^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/:/^[0-9]+$/).test(raw)||!Number.isFinite(value)||value<=0||(!insulin&&!Number.isInteger(value))){setStatus(status,"Enter a valid positive "+(insulin?"dose.":"whole-number glucose reading."),false);return}
- $("receipt").textContent="";const entryDay=clockDay();setBusy(true);input.disabled=true;
+ else if(!(insulin?/^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/:/^[0-9]+$/).test(raw)||!Number.isFinite(value)||value<=0||(!insulin&&!Number.isSafeInteger(value))){setStatus(status,"Enter a valid positive "+(insulin?"dose.":"whole-number glucose reading."),false);return}
+ $("receipt").textContent="";setBusy(true);input.disabled=true;
  try{
   if(insulin&&!(await confirmDose(cycle,value)))return;
   if(!mid&&clockDay()!==entryDay){setStatus(status,"The date changed. Review the entry and try again.",false);return}
@@ -78,7 +84,7 @@ document.querySelectorAll(".entry").forEach(form=>form.addEventListener("submit"
    setStatus(status,"Saving…",true);
    resetHistoryReads();clearWeek();invalidate();r=await save({stage:"commit",measured_at:preview.measured_at,confirmation:preview.confirmation});
   }else{resetHistoryReads();clearWeek();setStatus(status,"Saving…",true);if(remark){
-    if(!pendingRemark||pendingRemark.value!==value)pendingRemark={value,id:crypto.randomUUID()};
+    if(!pendingRemark||pendingRemark.value!==value||pendingRemark.day!==entryDay)pendingRemark={value,day:entryDay,id:crypto.randomUUID()};
     r=await save({request_id:pendingRemark.id,expected_date:entryDay});
     if(!r||r.success)pendingRemark=null;
    }else {invalidate();r=await save({expected_date:entryDay})}}
@@ -88,7 +94,7 @@ document.querySelectorAll(".entry").forEach(form=>form.addEventListener("submit"
    await refreshInside();
    return;
   }
-  if(remark&&!r.success&&/^Unknown action/i.test(r.message)){setStatus(status,"Your Apps Script deployment does not support remarks yet. Update it with the remarks feature (PR #5), then try again.",false);return}
+  if(remark&&!r.success&&/^Unknown action/i.test(r.message)){setStatus(status,"Update Apps Script to enable remarks.",false);return}
   setStatus(status,r.success||r.already_recorded||r.message.startsWith("Not saved")?r.message:"Not saved. "+r.message,r.success);
   if(r.success||(!remark&&r.already_recorded)){
    setStatus($("receipt"),r.message,r.success);
