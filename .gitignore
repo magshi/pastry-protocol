@@ -4,10 +4,3 @@
 .env.*
 node_modules/
 *.csv
-
-.clasp.json
-.clasprc.json
-.env
-.env.*
-node_modules/
-*.csv

@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import app from '../worker/index.js';
 const js=await (await app.fetch(new Request('https://example.org/app.js'))).text();
 test('stalled refresh leaves Settings accessible and releases save controls on timeout',async()=>{
- const gear={id:'settingsBtn',disabled:false},save={id:'connectBtn',closest:()=>null};
+ const gear={id:'settingsBtn',disabled:false},save={id:'syncBtn',closest:()=>null};
  let expire,calls=0;
  const ctx=vm.createContext({AbortController,navigator:{onLine:true},busy:false,config:true,scope:'test',
   document:{querySelectorAll:()=>[gear,save]},
