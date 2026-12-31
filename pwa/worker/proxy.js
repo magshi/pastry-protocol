@@ -1,0 +1,104 @@
+const writes=new Set(["am_preshot","pm_preshot","am_insulin","pm_insulin","mid_cycle","remarks"]);
+const reads=new Set(["last_glucose","last_insulin","today","care_week"]);
+function validPreview(p){
+ return typeof p.measured_at==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(p.measured_at)&&Number.isFinite(Date.parse(p.measured_at))&&typeof p.confirmation==="string"&&/^[A-Za-z0-9_-]{43}=?$/.test(p.confirmation);
+}
+function projectCycles(source){
+ const cycles={};
+ for(const k of ["am","pm"]){
+   const {glucose,dose,time,readings}=source[k];
+   if(!Array.isArray(readings)||readings.length!==11||
+      ![glucose,dose,time,...readings].every(v=>typeof v==="string"))throw Error();
+   cycles[k]={glucose,dose,time,readings};
+ }
+ return cycles;
+}
+async function proxy(request,env){
+  if(!request.headers.get("oai-authenticated-user-id"))return err("Sign in to open your private logger.",401);
+  if(request.headers.get("Origin")!==new URL(request.url).origin)return err("Invalid request origin.",403);
+  if(request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="application/json")return err("Invalid request format.");
+  let p;try{const body=await request.text();if(body.length>16384)return err("Request too large.",413);p=JSON.parse(body)}catch{return err("Invalid request.")}
+  if(!p||typeof p!=="object"||Array.isArray(p))return err("Invalid request.");
+  if("endpoint" in p||"token" in p||p.action==="connect"||p.action==="disconnect")
+    return err("Connection settings are managed on the server.");
+  try{
+    const saved=await connection(env,request.headers.get("oai-authenticated-user-id"));
+    if(p.action==="connection_status")return json({
+      ...(saved&&p.cache===true?{scope:saved.scope,deploymentTail:new URL(saved.endpoint).pathname.split("/")[3].slice(-8)}:{}),
+      success:!!saved,message:saved?"Connected":"Setup required"
+    });
+    if(!saved)return err("No connection for this account.",409);
+    if((writes.has(p.action)||p.scope!==undefined)&&p.scope!==saved.scope)
+      return err("The connection changed. Reload the app and check the sheet.",409);
+    p={...p,...saved};
+  }catch{return err("Connection unavailable. Try refreshing.",503)}
+  const url=endpoint(p.endpoint);if(!url||typeof p.token!=="string"||p.token.length===0||p.token.length>512)return err("Invalid connection.");
+  if(!writes.has(p.action)&&!reads.has(p.action))return err("Unknown action.");
+  if(p.action==="remarks"){
+    if(typeof p.value!=="string"||!p.value.trim()||p.value.trim().length>2000)return err("Remark must contain 1 to 2000 characters.");
+  }else if(writes.has(p.action)&&(!Number.isFinite(p.value)||p.value<=0||((p.action.endsWith("preshot")||p.action==="mid_cycle")&&!Number.isInteger(p.value))))return err("Invalid reading or dose.");
+  const payload={token:p.token,action:p.action,...(writes.has(p.action)?{value:p.action==="remarks"?p.value.trim():p.value}:{})};
+  if(p.action==="today")payload.summary=true;
+  if(p.action==="care_week"&&p.days===14)payload.days=14;
+  if(writes.has(p.action)&&p.action!=="mid_cycle"){
+    if(typeof p.expected_date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(p.expected_date))
+      return err("Reload the app to verify the date.",409);
+    payload.expected_date=p.expected_date;
+  }
+  if(p.action==="remarks"){
+    if(typeof p.request_id!=="string"||!/^[a-zA-Z0-9_-]{16,80}$/.test(p.request_id))return err("Missing remark ID.");
+    payload.request_id=p.request_id;
+  }
+  if(p.action==="mid_cycle"){
+    if(p.stage!=="preview"&&p.stage!=="commit")return err("Mid-cycle readings require preview and confirmation.");
+    payload.stage=p.stage;
+    if(p.stage==="commit"){
+      if(!validPreview(p))return err("Invalid mid-cycle confirmation. Start a new preview.");
+      payload.measured_at=p.measured_at;payload.confirmation=p.confirmation;
+    }
+  }
+  try{
+    let upstream=await fetch(url.href,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),redirect:"manual",signal:AbortSignal.timeout(20000)});
+    if([302,303].includes(upstream.status)){
+      const location=upstream.headers.get("Location");if(!location)return err("Google returned an unexpected response. Check the sheet before retrying.",502);
+      const target=new URL(location,url);if(target.origin!=="https://script.googleusercontent.com"||target.username||target.password)return err("Google returned an unexpected redirect. Check your deployment settings.",502);
+      upstream=await fetch(target.href,{method:"GET",redirect:"manual",signal:AbortSignal.timeout(20000)});
+    }
+    if(!upstream.ok)return err("Google did not return a successful response. Check the sheet before retrying.",502);
+    const r=await upstream.json();if(typeof r.success!=="boolean"||typeof r.message!=="string")return err("Unexpected Apps Script response. Check the sheet before retrying.",502);
+    const result={success:r.success,message:r.message.slice(0,2000),already_recorded:r.already_recorded===true};
+    if(p.action==="mid_cycle"&&p.stage==="preview"&&r.success){
+      if(!validPreview(r))return err("Apps Script returned an invalid mid-cycle preview. Nothing was committed.",502);
+      result.measured_at=r.measured_at;result.confirmation=r.confirmation;
+    }
+    if(p.action==="today"&&r.success){
+      result.date=r.date;
+      if(typeof r.vialOpened==="string" && /^\d{4}-\d{2}-\d{2}$/.test(r.vialOpened) && r.vialOpened<=r.date)
+        result.vialOpened=r.vialOpened;
+      result.cycles=projectCycles(r.cycles);
+      for(const k of ["am","pm"]){
+        const stamp=r.preshotTimes?.[k];
+        if(typeof stamp==="string"&&/^(?:[1-9]|1[0-2]):[0-5][0-9] [AP]M$/.test(stamp))
+          result.cycles[k].glucoseTime=stamp;
+      }
+      for(const field of ["glucose","insulin"]){
+        const summary=r[field];
+        if(typeof summary?.success==="boolean"&&typeof summary.message==="string"){
+          result[field]={success:summary.success,message:summary.message.slice(0,2000)};
+        }
+      }
+    }
+    if(p.action==="care_week"&&r.success){
+      if(!Array.isArray(r.days)||(r.days.length!==7&&!(payload.days===14&&r.days.length===14))||typeof r.remarks!=="string"||r.remarks.length>50000||
+         !/^\d{4}-\d{2}-\d{2}$/.test(r.date))return err("Incomplete week.",502);
+      result.date=r.date;
+      result.days=r.days.map((d,n)=>{
+        const date=new Date(Date.parse(r.date+"T12:00:00Z")-n*86400000).toISOString().slice(0,10);
+        if(d.date!==date)throw Error();
+        return d.missing===true?{date,missing:true}:{date,cycles:projectCycles(d.cycles)};
+      });
+      result.remarks=r.remarks;
+    }
+    return json(result);
+  }catch{return err("Could not verify the Apps Script response. Check the sheet before retrying.",502)}
+}

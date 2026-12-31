@@ -1,9 +1,8 @@
+import {clientSource} from "../scripts/bundle.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import app from '../worker/index.js';
-const js=await (await app.fetch(new Request('https://example.org/app.js'))).text();
-const code=js.slice(js.indexOf('let journalData'),js.indexOf('function paint('));
+const code=clientSource('timeline');
 const ctx=vm.createContext({});
 vm.runInContext(code,ctx);
 const blank=()=>({glucose:'',dose:'',time:'',readings:Array(11).fill('')});

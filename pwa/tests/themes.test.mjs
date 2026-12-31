@@ -1,12 +1,12 @@
+import {clientSource} from "../scripts/bundle.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import app from '../worker/index.js';
+import app from '../scripts/test-worker.mjs';
 const get = path => app.fetch(new Request('https://example.org'+path));
-const js = await (await get('/app.js')).text();
-const code = js.slice(js.indexOf('const journalPeriod'),js.indexOf('const key='));
+const code = clientSource('period','themes');
 test('Pacific portraits switch at 6, noon, 17 and 22 in winter and summer',()=>{
-  const period = vm.runInNewContext(code.slice(0,code.indexOf('function syncScene'))+'journalPeriod');
+  const period = vm.runInNewContext(clientSource('period')+'journalPeriod');
   for(const [month,offset] of [[0,8],[6,7]]){
     for(const [hour,before,after] of [[6,'night','morning'],[12,'morning','afternoon'],[17,'afternoon','evening'],[22,'evening','night'],[24,'night','night']]){
       const time=Date.UTC(2026,month,15,hour+offset);

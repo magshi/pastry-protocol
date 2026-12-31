@@ -1,9 +1,8 @@
+import {clientSource} from "../scripts/bundle.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import worker from '../worker/index.js';
-const js=await (await worker.fetch(new Request('https://example.org/app.js'))).text();
-const code=js.slice(js.indexOf('const snapshotKey'),js.indexOf('$("settingsBtn").add'));
+const code=clientSource('cache','timeline','dashboard');
 test('cache requires same connection, date and age under a day',()=>{
  const c=vm.createContext({});vm.runInContext(code,c);
  const x={at:100,day:'day',scope:'abc'};
@@ -117,7 +116,7 @@ test('vial age is visible only after a verified current-day refresh',async()=>{
 test('history distinguishes access, timeout and date errors without echoing sheet content',async()=>{
  const el={week:{open:true},weekState:{},weekData:{replaceChildren(){}}};
  const c=vm.createContext({$:id=>el[id],config:true,clockDay:()=>'2026-01-01',document:{hidden:false},navigator:{onLine:true}});
- vm.runInContext(js.slice(js.indexOf('let weekRevision'),js.indexOf('const options=document.querySelectorAll("#range')),c);
+ vm.runInContext(clientSource('history'),c);
  for(const [response,expected] of [
   [{success:false,message:'Unknown action.'},/PWA_TOKEN/],
   [Error('The connection timed out. Try refreshing.'),/too long/],

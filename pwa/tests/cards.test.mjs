@@ -1,10 +1,10 @@
+import {clientSource} from "../scripts/bundle.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import worker from '../worker/index.js';
-const js=await (await worker.fetch(new Request('https://example.org/app.js'))).text();
+import worker from '../scripts/test-worker.mjs';
 const ctx=vm.createContext({});
-vm.runInContext(js.slice(js.indexOf('function compact('),js.indexOf('function elapsed(')),ctx);
+vm.runInContext(clientSource('summary'),ctx);
 test('compact cards support existing and new spoken responses',()=>{
  const bg=ctx.compact('lastGlucose','Her latest recorded glucose by estimated cycle order was 123, Morning pre-shot today, logged at 7:24 AM today.');
  assert.equal(bg.detail,'AM pre-shot · 7:24 AM');
@@ -29,7 +29,7 @@ test('only confirmed blank fields offer an add button',()=>{
  const nodes={};
  const c=vm.createContext({$:id=>nodes[id]??={append(){},setAttribute(){}},
   document:{querySelector:()=>({})},element:()=>({append(){}})});
- vm.runInContext(js.slice(js.indexOf('function showCycles'),js.indexOf('function compact')),c);
+ vm.runInContext(clientSource('cycles'),c);
  const row={cycles:{am:{glucose:'123',dose:'1.25',time:'7:15 AM'},pm:{glucose:'185',dose:'',time:''}}};
  const buttons=()=>['am0','am1','pm0','pm1'].filter(id=>!nodes[id].hidden);
  c.showCycles(null);
@@ -61,7 +61,7 @@ test('only verified insulin times get a live age and estimates retain their qual
  const output={};
  const el=(tag,textContent,className)=>({tag,textContent,className,dataset:{},children:[],append(...items){this.children.push(...items)}});
  const c=vm.createContext({$:id=>output[id]=el('output'),clockDay:()=>'2026-12-30',element:el});
- vm.runInContext(js.slice(js.indexOf('function compact('),js.indexOf('let weekRevision')),c);
+ vm.runInContext(clientSource('summary'),c);
  c.summary('lastGlucose','Last glucose reading was 219 at AM plus 6, logged at 1:30 PM today.');
  const detail=output.bgStat.children[2];
  assert.equal(detail.textContent,'1:30 PM');

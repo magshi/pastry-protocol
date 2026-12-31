@@ -1,8 +1,7 @@
+import {clientSource} from "../scripts/bundle.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import app from '../worker/index.js';
-const js=await (await app.fetch(new Request('https://example.org/app.js'))).text();
 test('stalled refresh leaves Settings accessible and releases save controls on timeout',async()=>{
  const gear={id:'settingsBtn',disabled:false},save={id:'syncBtn',closest:()=>null};
  let expire,calls=0;
@@ -13,7 +12,7 @@ test('stalled refresh leaves Settings accessible and releases save controls on t
     calls++;opts.signal.addEventListener('abort',()=>reject(Error('abort')));
   })
  });
- vm.runInContext(js.slice(js.indexOf('function setBusy'),js.indexOf('function toggleForm')),ctx);
+ vm.runInContext(clientSource('api'),ctx);
  ctx.setBusy(true);
  const pending=ctx.request('today').finally(()=>ctx.setBusy(false));
  assert.equal(gear.disabled,false);assert.equal(save.disabled,true);
@@ -31,8 +30,8 @@ test('a hung response body cannot keep Settings checking or repaint after timeou
    calls.push(JSON.parse(opts.body).action);
    return {ok:true,json:()=>new Promise(resolve=>{finish=resolve})};
   }});
- vm.runInContext(js.slice(js.indexOf('function setBusy'),js.indexOf('function toggleForm'))+
- js.slice(js.indexOf('const snapshotKey'),js.indexOf('$("settingsBtn").add')),c);
+ vm.runInContext(clientSource('api')+
+ clientSource('cache','timeline','dashboard'),c);
  const pending=c.refresh();
  await new Promise(resolve=>setImmediate(resolve));
  assert.match(el.setupStatus.textContent,/Checking/);
