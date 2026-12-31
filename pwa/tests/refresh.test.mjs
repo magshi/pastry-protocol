@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 
-for (const days of [7,14]) test('open journal shares the '+days+'-day chart read and retries after failure',async()=>{
+for (const days of [7,14,30]) test('open journal shares the '+days+'-day chart read and retries after failure',async()=>{
   const el={week:{open:true},journal:{open:true},weekData:{replaceChildren(){}}};
   const calls=[],cycle={readings:[]},summary={success:true,message:'ok'};
   const ctx=vm.createContext({

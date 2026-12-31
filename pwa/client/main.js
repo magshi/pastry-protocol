@@ -1,6 +1,6 @@
 const options=document.querySelectorAll("#range button");
 options.forEach((btn,index)=>btn.onclick=()=>{
- period=index?14:7;
+ period=[7,14,30][index];
  options.forEach(x=>x.setAttribute("aria-pressed",String(x===btn)));
  loadWeek();
 });

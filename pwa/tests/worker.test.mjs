@@ -306,3 +306,26 @@ test('Home Screen and manifest use the Twilight photograph at both declared size
   assert.deepEqual(Buffer.from(await legacy.arrayBuffer()),png);
  }
 });
+
+test('month proxy limits the requested range and projects only known chart fields',async t=>{
+ const local={PWA_OWNER_ID:'mock-owner',PWA_EXEC_URL:endpoint,PWA_TOKEN:'mock'};
+ const cycle={glucose:'202',time:'',dose:'',readings:Array(11).fill('')};
+ const days=Array.from({length:30},(_,n)=>({date:new Date(Date.UTC(2026,0,1-n)).toISOString().slice(0,10),cycles:{am:cycle,pm:cycle}}));
+ days[0].vialOpened=true;
+ days[0].logged={am:[Date.parse('2026-01-01T15:00Z'),'private',...Array(10).fill(null)],private:'private'};
+ const calls=[];
+ t.mock.method(globalThis,'fetch',async(url,opts)=>{
+  calls.push(JSON.parse(opts.body).days);
+  return Response.json({success:true,date:days[0].date,days,remarks:'',message:'ok'});
+ });
+ const read=days=>app.fetch(req({action:'care_week',days}),local);
+ const r=await (await read(30)).json();
+ assert.equal(r.days.length,30);assert.equal(r.days[0].vialOpened,true);
+ assert.equal(r.days[0].logged.am[0],Date.parse('2026-01-01T15:00Z'));
+ assert.ok(!JSON.stringify(r).includes('private'));
+ assert.equal((await read(14)).status,502);
+ assert.equal((await read(31)).status,502);
+ assert.deepEqual(calls,[30,14,undefined]);
+ days[29].date=days[28].date;
+ assert.equal((await read(30)).status,502);
+});

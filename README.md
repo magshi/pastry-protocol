@@ -117,7 +117,11 @@ Use Node.js 22+ and [enable the Apps Script API](https://script.google.com/home/
 
 ## Reviewing recent care
 
-Open **Glucose history** and choose 7 or 14 days. Tap a date on the chart to see both pre-shot values. The private PWA-only `care_week` action defaults to seven days. If the app falls back to seven days, deploy the updated `Code.gs` as a new version of your existing Apps Script deployment. Dots and squares show recorded morning and evening pre-shot glucose by sheet date. Missing readings leave gaps. Daily rows include insulin entries and mid-cycle readings in cycle order. A dash means the cell is empty. Confirm ambiguous records in the sheet.
+Open **Glucose history** and choose 7, 14 or 30 days. Tap a reading or date to inspect the day, or use the previous and next arrows. Filled dots show pre-shot readings and hollow dots show mid-cycle readings. Each column represents one sheet date in cycle order. Overnight values stay with the PM cycle. “Logged” uses a verified logging time. “Est.” uses the shot time plus the cycle hour.
+
+The seven-day view prints recorded insulin units. Longer ranges show relative doses with exact units for the selected date. Dose changes compare consecutive verified shots only. New vial markers use the date immediately below the sheet banner. A dash means blank. Check uncertain entries against the sheet.
+
+The private PWA-only `care_week` action defaults to seven days. If a shorter range appears, deploy the updated `Code.gs` as a new version of the existing Apps Script deployment to enable 30 days, historical logging times and vial markers.
 
 Today's remarks appear as plain text in the expanded view. The weekly response stays out of the saved dashboard. Under **Add remark**, tap a topic to insert an editable label. Enter the details yourself and review them before saving. Medication prompts never create an insulin entry or infer administration.
 

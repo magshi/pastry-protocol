@@ -44,7 +44,7 @@ h1{font-size:clamp(1.9rem,9.8vw,3rem);font-style:italic;font-weight:400;line-hei
 .stats strong,.pair strong,.addValue{font-weight:400;font-size:1.55rem;line-height:1.23}
 .stats strong{font-size:1.86rem}
 .stats em,.pair em{font-size:1rem;font-style:normal;color:#ebd6c9}
-.stats small,.pair small,.small,dialog .hint,.weekRow p{font-size:.95rem;color:var(--muted)}
+.stats small,.pair small,.small,dialog .hint{font-size:.95rem;color:var(--muted)}
 .stats small,.pair small{display:block}
 .stats .clock{display:flex;flex-wrap:wrap;column-gap:.25em;align-items:baseline}
 .age{white-space:nowrap}
@@ -100,7 +100,7 @@ details[open] summary:after{transform:rotate(135deg)}
 em.eventValue{font-size:1.09rem}
 #timeline h3{font-size:1.06rem;color:var(--muted)}
 #journal .sectionhead h2{font-size:1.15rem}
-#today,.weekRow p,.status{white-space:pre-line}
+#today,.status{white-space:pre-line}
 .sheet-link{display:inline-flex;align-items:center;color:var(--gold);text-underline-offset:4px}
 #notice,#receipt,#offline{font-size:1rem;padding:0 0 14px}
 #notice{color:var(--gold)}
@@ -139,15 +139,6 @@ dialog button,.latest button{min-height:46px}
 #range{display:flex}
 #range button{flex:1;border-bottom:2px solid transparent;color:var(--muted)}
 #range button[aria-pressed=true]{border-color:var(--rose);color:var(--ink)}
-.weekChart svg{fill:var(--ink);font-size:12px}
-.weekRow{padding-top:12px}
-.weekRow strong,.legend,.selectedDay{color:var(--gold);font-weight:400}
-.legend,.selectedDay{font-size:1rem;white-space:pre-wrap}
-.plot{overflow:auto;overscroll-behavior-x:contain}
-.plot svg{display:block;min-width:100%;height:auto}
-.plot svg>*:not([role=button]){pointer-events:none}
-.plot [aria-pressed=true]{fill:#ffddaa1a}.plot [role=button]{cursor:pointer}
-.selectedDay{display:block;padding:12px 0}
 @media(max-width:355px){.stats .clock{display:block}.age{display:block}.age:not(:empty):before{content:none}.actions button{font-size:1rem;gap:5px}.stats strong{font-size:1.65rem}.actions svg{width:16px}}
 @media(max-height:760px){
  main{padding-block:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom))}
@@ -161,3 +152,35 @@ dialog button,.latest button{min-height:46px}
 #recovery [role=alert]{font-size:1.25rem;color:var(--gold)}
 #pendingList{white-space:pre-line;margin:.4rem 0}
 #recovery button,#recovery a{margin-right:1rem;text-decoration:underline}
+.weekChart{--chartGold:#e6c18b}
+[data-period=night] .weekChart{--chartGold:#e7d4a6}
+.weekChart svg{display:block;width:100%;height:auto;fill:var(--muted);font-size:14px}
+.weekChart svg>*:not([role=button]){pointer-events:none}
+.weekChart [role=button]{cursor:pointer}
+.weekChart [role=button]:focus-visible{outline:none;stroke:var(--ink)}
+.weekChart .gridLine{stroke:var(--muted);stroke-opacity:.24;stroke-width:.7}
+.weekChart .readingLine{stroke:var(--rose);stroke-opacity:.64;stroke-width:1.3}
+.weekChart .pointRing{stroke:var(--ink);fill:none}
+.weekChart .selectedColumn{fill:var(--rose);fill-opacity:.12}
+.weekChart .preDot{fill:var(--rose);stroke:var(--paper)}
+.weekChart .midDot{fill:var(--paper);stroke:var(--chartGold);stroke-width:1.6}
+.weekChart .changed,.weekChart .eventDot{fill:var(--chartGold)}
+.weekChart .doseTitle{font-size:19px;fill:var(--ink)}
+.weekChart .dose,.weekChart .recordedDose{fill:var(--ink)}
+.chartLegend,.historyNav,.chartEvents{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
+.chartLegend{margin:12px 0;font-size:.98rem}
+.chartLegend span:first-child{color:var(--muted)}
+.preKey:before,.midKey:before{content:"";display:inline-block;vertical-align:.1em;border-radius:50%;width:.52em;height:.52em;margin-right:.35em;background:var(--rose)}
+.midKey:before{background:none;border:1.6px solid var(--chartGold)}
+.chartEvents button{color:var(--chartGold);font-size:.93rem}
+.historyNav{margin-top:10px;padding-top:8px;border-top:var(--rule);flex-wrap:nowrap}
+.historyNav h3{flex:1}
+.historyNav button{width:44px;font-size:1.8rem}
+.historyNav button:disabled{opacity:.24;cursor:default}
+.readingRow{display:grid;grid-template-columns:1.1fr 1.2fr 1fr;align-items:center;width:100%;padding:5px;gap:5px;text-align:left;color:var(--ink);border-radius:6px}
+.readingRow span{min-width:0}
+.readingRow span:last-child{text-align:right}
+.readingRow[aria-pressed=true]{background:#ffddaa1a}
+.historyDetail p.small{margin:8px 0}
+.historyRemarks{white-space:pre-wrap}
+@media(max-width:355px){.readingRow,.readingRow .small{font-size:.9rem}.chartLegend{font-size:.9rem}}

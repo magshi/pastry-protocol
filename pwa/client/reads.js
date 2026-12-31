@@ -6,9 +6,10 @@ function resetHistoryReads() {
 }
 function readHistory(days, forTimeline = false) {
   const prefix = JSON.stringify([scope, clockDay()]) + ":";
-  // The journal uses only today and yesterday. If a fortnight is already
-  // loading, use that response without changing the chart's selected range.
-  if (forTimeline && pendingHistory.has(prefix + 14)) return pendingHistory.get(prefix + 14);
+  // The journal needs only today and yesterday.
+  if (forTimeline) for(const range of [30,14]){
+    if(pendingHistory.has(prefix+range))return pendingHistory.get(prefix+range);
+  }
   const key = prefix + days;
   if (!pendingHistory.has(key)) {
     const pending = request("care_week", undefined, config, {days}).finally(() => {
