@@ -74,7 +74,7 @@ function vetPlot(days){
  }
  days.forEach((day,i)=>{
   const width=600/days.length,center=38+(i+.5)*width;
-  draw("text",{x:center,y:175,"text-anchor":"middle"},historyDate(day.date));
+  if(days.length<=7||i===0||i===days.length-1||(days.length-1-i)%(days.length===14?2:4)===0&&i>1)draw("text",{x:center,y:175,"text-anchor":"middle"},historyDate(day.date));
   let prev;
   const dots=[];
   day.points.forEach((point,j)=>{
@@ -82,72 +82,114 @@ function vetPlot(days){
    const cx=center+width*.78*((j+.5)/day.points.length-.5),cy=y(point.value);
    if(prev)draw("line",{x1:prev.cx,y1:prev.cy,x2:cx,y2:cy,stroke:"#907080"});
    prev={cx,cy};
-   dots.push({cx,cy,r:3.5,stroke:point.hour?"#00615e":"#903254","stroke-width":1.7,fill:point.hour?"white":"#903254"});
+   dots.push({cx,cy,r:days.length>14?1.9:3.5,stroke:point.hour?"#00615e":"#903254","stroke-width":1.7,fill:point.hour?"white":"#903254"});
   });
   dots.forEach(attrs=>draw("circle",attrs));
  });
  return svg;
 }
 
+const reportBands=["<50","50–99","100–199","200–299","300–399","400–499","≥500"];
+function reportBand(value){
+ if(!Number.isSafeInteger(value)||value<=0)return "";
+ return "band"+[50,100,200,300,400,500].filter(bound=>value>=bound).length;
+}
+function reportStats(days){
+ const readings=days.flatMap(d=>d.points.map(p=>p.value).filter(Boolean)).sort((a,b)=>a-b);
+ const n=readings.length;
+ const median=n?(readings[Math.floor((n-1)/2)]+readings[Math.floor(n/2)])/2:null;
+ const last=days.flatMap(d=>d.shots.filter(s=>s.time).map(s=>({date:d.date,...s}))).at(-1);
+ return {n,median,range:n?readings[0]+"–"+readings[n-1]:"—",last};
+}
+
 function vetTable(days){
  const table=element("table"),head=table.createTHead().insertRow(),body=table.createTBody();
- for(const name of ["Date","AM pre-shot","AM dose","Mid-cycle","PM pre-shot","PM dose"])head.append(element("th",name));
+ for(const name of ["Date","AM pre","Units","AM mid","PM pre","Units","PM mid"])head.append(element("th",name));
  for(const day of days){
   const row=body.insertRow();
+  if(day.events.includes("New vial"))row.className="vialStart";
   row.append(element("th",historyDate(day.date)));
   if(day.missing){
    const cell=row.insertCell();
-   cell.colSpan=5;
+   cell.colSpan=6;
    cell.textContent="Sheet row unavailable";
    continue;
   }
-  function cell(lines){
-   const td=row.insertCell();
-   td.dataset.label=head.cells[td.cellIndex].textContent;
-   if(!lines.length)td.textContent="—";
-   for(const [value,time] of lines){
-    const line=element("div",value);
-    if(time)line.append(element("small",time));
-    td.append(line);
-   }
-  }
   for(const [i,key] of ["am","pm"].entries()){
-   const pre=day.points.find(p=>p.key===key&&!p.hour);
-   cell(pre?[[pre.value||pre.raw+" · Check sheet",pre.at?pre.when:""]]:[]);
+   const points=day.points.filter(p=>p.key===key);
    const shot=day.shots[i];
-   cell([[shot.state,shot.time]]);
-   if(!i)cell(day.points.filter(p=>p.hour).map(p=>[p.label+" · "+(p.value||p.raw+" · Check sheet"),p.when]));
+   const pre=row.insertCell(),dose=row.insertCell(),mid=row.insertCell();
+   function readings(td,list){
+    if(!list.length)td.textContent="—";
+    for(const p of list){
+     const line=element("div",undefined,"vetTest");
+     if(p.hour)line.append(element("small","+"+p.hour+" "));
+     line.append(element("span",p.value||p.raw+" · Check sheet",reportBand(p.value)));
+     if(p.at||p.hour)line.append(element("small",p.when,"vetTime"));
+     td.append(line);
+    }
+   }
+   readings(pre,points.filter(p=>!p.hour));
+   dose.append(element(shot.changed?"strong":"span",shot.state,shot.changed?"doseChange":""));
+   if(shot.time)dose.append(element("small",shot.time,"vetTime"));
+   readings(mid,points.filter(p=>p.hour));
   }
  }
  return table;
 }
-
 function vetPreview(source){
  const days=historyDays(source),report=element("article",undefined,"vetPaper");
  const full=d=>historyDate(d.date)+", "+d.date.slice(0,4);
- for(let i=0;i<days.length;i+=7){
-  const batch=days.slice(i,i+7),page=element("section",undefined,"vetPage");
-  const heading=element("div",undefined,"vetHead"),image=element("img");
-  image.src="/portrait-192.png";image.alt="";
-  const title=element("div"),dates=element("div",full(batch[0])+" – "+full(batch.at(-1)));
-  title.append(element("small","VET VISIT  /  GLUCOSE JOURNAL"),element("h2","Croissant"));
-  dates.append(element("small","Pacific time · Lantus · Section "+(i/7+1)+" of "+Math.ceil(days.length/7)));
-  heading.append(image,title,dates);
-  const chart=element("div",undefined,"vetScroll");
-  chart.append(vetPlot(batch));
-  const record=element("div",undefined,"vetScroll");
-  record.append(vetTable(batch));
-  page.append(heading,element("h3","Glucose · mg/dL"),element("p","●  Pre-shot      ○  Mid-cycle","vetKey"),chart,
-   element("p","Tests in cycle order, spaced evenly within each sheet date. Overnight tests stay with the PM cycle."),
-   element("h3","Daily record"),element("p","Glucose in mg/dL · Insulin in units · A dash means blank. Logged times may differ from test times. Est. uses shot time."),record,
-   element("h3","Notes for the visit"),element("p","No notes included.","vetEmpty"));
-  for(const day of batch){
-   const raw=source.find(d=>d.date===day.date);
-   for(const note of day.events)page.append(element("p",historyDate(day.date)+" · "+note,"vetEvent"));
-   if(raw.remarks?.trim())page.append(element("p",historyDate(day.date)+" · "+raw.remarks,"vetRemark"));
-  }
-  page.append(element("p","Croissant  /  Care journal · Review against the sheet before sharing.","vetFoot"));
-  report.append(page);
+ const range=full(days[0])+" – "+full(days.at(-1));
+ const page=element("section",undefined,"vetPage");
+ const heading=element("div",undefined,"vetHead"),image=element("img");
+ image.src="/portrait-192.png";image.alt="";
+ const title=element("div"),dates=element("div",range);
+ title.append(element("small","VET VISIT  /  GLUCOSE JOURNAL"),element("h2","Croissant"));
+ dates.append(element("small","Pacific time · Lantus · "+days.length+" days"));
+ heading.append(image,title,dates);
+ const {n,median,range:span,last}=reportStats(days);
+ const summary=element("div",undefined,"vetStats");
+ for(const [label,value] of [["Numeric tests",n],["Range · mg/dL",span],["Median · mg/dL",median??"—"],["Last recorded dose",last?last.state+" U · "+historyDate(last.date)+" "+last.label:"—"]]){
+  const item=element("div",label);
+  item.append(element("strong",value));
+  summary.append(item);
  }
+ const key=element("div",undefined,"vetBands");
+ reportBands.forEach((text,i)=>key.append(element("span",text,"band"+i)));
+ const record=element("div",undefined,"vetScroll");
+ record.append(vetTable(days));
+ page.append(heading,summary,element("h3","Daily glucose · mg/dL"),key,
+  element("p","Pre = pre-shot · Mid = cycle hour (+) · Bold dose = change · Teal line = new vial · — = blank"),
+  record);
+ const details=element("section",undefined,"vetPage vetDetails");
+ if(days.length>7)details.append(element("h3","Croissant · "+range));
+ const chart=element("div",undefined,"vetScroll");
+ chart.append(vetPlot(days));
+ details.append(element("h3","Glucose · mg/dL"),element("p","●  Pre-shot      ○  Mid-cycle","vetKey"),chart,
+  element("p","Tests in cycle order within sheet dates. Overnight tests stay with the PM cycle. Logged times may differ from test times. Est. uses shot time."),
+  element("h3","Notes for the visit"),element("p","No notes included.","vetEmpty"));
+ for(const day of days){
+  const raw=source.find(d=>d.date===day.date);
+  for(const note of day.events)details.append(element("p",historyDate(day.date)+" · "+note,"vetEvent"));
+  if(raw.remarks?.trim())details.append(element("p",historyDate(day.date)+" · "+raw.remarks,"vetRemark"));
+ }
+ if(days.length>7){
+  details.append(element("h3","Times · Pacific"));
+  for(const day of days){
+   const lines=[];
+   for(const [i,cycle] of ["am","pm"].entries()){
+    const shot=day.shots[i];
+    if(shot?.time)lines.push(shot.label+" "+shot.state+" U at "+shot.time);
+    for(const p of day.points.filter(p=>p.key===cycle&&(p.at||p.hour))){
+     lines.push(p.label+" · "+(p.value||p.raw)+" ("+p.when+")");
+    }
+   }
+   if(lines.length)details.append(element("p",historyDate(day.date)+"   "+lines.join("  /  "),"vetLog"));
+  }
+ }
+ details.append(element("p","Croissant  /  Care journal · Review against the sheet before sharing.","vetFoot"));
+ if(days.length>7)report.append(page,details);
+ else {page.append(details);report.append(page)}
  return report;
 }

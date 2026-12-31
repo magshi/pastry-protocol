@@ -211,24 +211,40 @@ dialog button,.latest button{min-height:46px}
 .vetPage table{width:100%;border-collapse:collapse;font:inherit;table-layout:fixed}
 .vetPage th,.vetPage td{padding:5px 3px;text-align:right;border-bottom:1px solid #e3dad5;vertical-align:top}
 .vetPage th:first-child{text-align:left;width:11%}
-.vetPage th:nth-child(4){width:27%}
+.vetPage th:is(:nth-child(4),:nth-child(7)){width:22%}
 .vetPage thead{color:#903254}
 .vetPage tr{break-inside:avoid}
 .vetPage tbody tr:nth-child(odd){background:#f9f6f4}
-.vetPage td small{display:block;color:#62545a;font:11px/1.3 Georgia,serif}
-.vetPage td div+div{margin-top:3px}
+.vetPage td small{color:#62545a;font:11px/1.3 Georgia,serif}
+.vetTime{display:block}
+.vetBands,.vetStats{display:flex;gap:4px;flex-wrap:wrap}
+.vetStats{justify-content:space-between;font-size:13px;color:#584951}
+.vetStats strong{display:block;font-size:18px;color:#31172b}
+.vetBands{margin:6px 0;font-size:12px}
+.vetBands span,.vetTest span{padding:1px 5px;border-radius:3px}
+.vetTest{display:inline-block;margin:1px}
+.band0{background:#ffb363;color:#412000}
+.band1{background:#c6e9c1;color:#104721}
+.band2{background:#cfe4fc;color:#133976}
+.band3{background:#fff0a4;color:#533a09}
+.band4{background:#f9c9ed;color:#68145b}
+.band5{background:#ffbdbd;color:#701220}
+.band6{background:#26212c;color:white}
+.vetPage tr.vialStart{border-top:2px solid #00615e}
+.doseChange{color:#842043;text-decoration:underline}
+.vetPage .vetLog{border-bottom:1px solid #e3dad5;padding:3px 0;break-inside:avoid}
+.vetPage .vetDetails{padding:0;border:0}
+.vetPage:has(+.vetDetails) .vetTime{display:none}
 .vetPage .vetRemark{white-space:pre-wrap;color:#31172b}
 .vetPage .vetEvent{color:#00615e;font-weight:600}
 .vetPage .vetFoot{border-top:1px solid #bb8865;padding-top:6px;margin-top:14px;font:italic 12px Georgia,serif}
 @media screen{
  .vetPaper{margin:0 -10px}
- .vetPage thead{position:absolute;clip-path:inset(100%);width:1px;overflow:hidden}
- .vetPage table,.vetPage tbody{display:block}
- .vetPage tbody tr{display:grid;grid-template-columns:1fr 1fr;padding:6px;gap:5px}
- .vetPage tbody th:first-child,.vetPage td:nth-child(4),.vetPage td[colspan]{grid-column:1/-1;width:auto}
- .vetPage td{text-align:left;border:0}
- .vetPage td:before{content:attr(data-label);display:block;font:12px Georgia;color:#903254}
  .vetScroll{overflow-x:auto}
+ .vetPage table{min-width:590px}
+ .vetPage th:first-child{position:sticky;left:0;background:white}
+ .vetStats>div{width:48%}
+ .vetPage td,.vetPage th{padding:7px 2px}
  .vetScroll svg{min-width:465px}
 }
 @media print{
@@ -240,6 +256,10 @@ dialog button,.latest button{min-height:46px}
  .vetPaper{font-size:10pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}
  .vetPage{padding:10px 0 0}
  .vetPage+.vetPage{break-before:page}
+ .vetPage:has(+.vetDetails) :is(td,th){padding:1.5px 3px;line-height:1.18}
+ .vetPage:has(+.vetDetails) .vetTest{margin:0 2px}
+ .vetPage .vetTest span{display:inline-block}
+ .vetPage .band6{background:#eee;color:#16121b;border:1.5px solid #16121b}
  .vetHead>div:last-child{margin-left:auto;text-align:right;font-size:12pt}
  .vetPage p{font-size:8.5pt}
  .vetPage td small{font-size:8pt}

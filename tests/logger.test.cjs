@@ -293,3 +293,17 @@ test('Siri and app contending for one insulin slot cannot both record it',()=>{
  assert.equal(result.retry.already_recorded,true);
  assert.equal(result.writes,1);assert.equal(result.locked,false);
 });
+test('annual template needs both shot-time columns before January records can be used',()=>{
+ const run=context();
+ run(`
+ const hours=Array.from({length:11},(_,i)=>'+'+(i+1));
+ const header=['Date','AMPS','Units',...hours,'PMPS','Units',...hours,'Weight (lbs)','Remarks'];
+ const sheet={getRange:()=>({getDisplayValues:()=>[header]})};
+ const ss={getSheetByName:name=>name==='2027'?sheet:null};
+ `);
+ assert.throws(()=>run('yearSheet(ss,2027)'),/layout/);
+ run("header.splice(3,0,'Time')");
+ assert.throws(()=>run('yearSheet(ss,2027)'),/layout/);
+ run("header.splice(17,0,'Time')");
+ assert.ok(run("yearSheet(ss,2027)===sheet"));
+});
