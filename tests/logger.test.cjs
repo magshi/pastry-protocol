@@ -284,7 +284,7 @@ test('Siri and app contending for one insulin slot cannot both record it',()=>{
   token,action:'am_insulin',value:1,expected_date:day()
  })}},()=>{});
  findRow=()=>({number:7,sheet:{getRange:()=>({
-   isBlank:()=>!slot[0],setNumberFormat(){},getDisplayValues:()=>[slot],
+   isPartOfMerge:()=>false,getFormulas:()=>[['','']],isBlank:()=>!slot[0],getNumberFormat:()=>'h:mm AM/PM',getDisplayValues:()=>[slot],
    setValues(){writes++;overlap=submit('voice');slot[0]='1';slot[1]='7:30 AM'}
  })}});
  const app=submit('app'),retry=submit('voice');
@@ -293,12 +293,12 @@ test('Siri and app contending for one insulin slot cannot both record it',()=>{
  assert.equal(result.retry.already_recorded,true);
  assert.equal(result.writes,1);assert.equal(result.locked,false);
 });
-test('annual template needs both shot-time columns before January records can be used',()=>{
+test('partial layouts mixing weight and missing times are rejected',()=>{
  const run=context();
  run(`
  const hours=Array.from({length:11},(_,i)=>'+'+(i+1));
  const header=['Date','AMPS','Units',...hours,'PMPS','Units',...hours,'Weight (lbs)','Remarks'];
- const sheet={getRange:()=>({getDisplayValues:()=>[header]})};
+ const sheet={getMaxColumns:()=>header.length,getRange:()=>({getDisplayValues:()=>[header]})};
  const ss={getSheetByName:name=>name==='2027'?sheet:null};
  `);
  assert.throws(()=>run('yearSheet(ss,2027)'),/layout/);

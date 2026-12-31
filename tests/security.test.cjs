@@ -17,7 +17,7 @@ test('today returns both cycles without remarks',()=>{
  assert.equal(r.cycles.am.glucose,'2');assert.equal(r.cycles.pm.readings[10],'29');assert.ok(!JSON.stringify(r).includes('"31"'));
 });
 test('remark replay blocked and prior text preserved',()=>{
- let value='Prior';const row={sheet:{getRange:()=>({getFormula:()=>'',getValue:()=>value,setValue:v=>value=v})}};
+ let value='Prior';const row={sheet:{getRange:()=>({isPartOfMerge:()=>false,getFormula:()=>'',getValue:()=>value,setValue:v=>value=v})}};
  const save=()=>ctx.appendRemark(row,'Lunch',new Date(),'0123456789abcdef');
  assert.ok(save().success);assert.ok(save().already_recorded);assert.equal(value,'Prior\n3:00 PM: Lunch');
 });

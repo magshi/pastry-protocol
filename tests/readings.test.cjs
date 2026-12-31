@@ -15,7 +15,7 @@ function fixture(){
  const ss={getSheetByName:name=>{assert.equal(name,'Readings');return f.created?sheet:null},
   insertSheet:name=>{assert.equal(name,'Readings');assert.equal(f.created,false);f.created=true;return sheet}};
  const annual={getSheetId:()=>1,getRange:(n,col)=>({
-  isBlank:()=>!values[col-1]&&!f.formula,getFormula:()=>f.formula,getDisplayValue:()=>values[col-1],
+  isPartOfMerge:()=>false,getFormulas:()=>[[f.formula]],isBlank:()=>!values[col-1]&&!f.formula,getFormula:()=>f.formula,getDisplayValue:()=>values[col-1],
   getNote:()=>notes[col-1],setNote:v=>notes[col-1]=v,setValue:v=>values[col-1]=String(v)
  })};
  values[16]='2';values[17]='7:00 PM';
