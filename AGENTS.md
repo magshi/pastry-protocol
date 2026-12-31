@@ -27,7 +27,7 @@ This guide applies to the whole repository. Croissant is a female senior cat. He
 
 ## Security
 
-- Script Properties hold SPREADSHEET_ID, TIMEZONE, SIRI_TOKEN and PWA_TOKEN. API_TOKEN is temporary legacy compatibility. Keep credentials independent. Preserve the PWA skip restriction, authenticated rate limits and sanitized logging. Do not restore token-printing setup code.
+- Script Properties hold SPREADSHEET_ID, TIMEZONE, SIRI_TOKEN and PWA_TOKEN. Never accept API_TOKEN or fall back to a saved connection token. Keep credentials independent. Preserve the PWA skip restriction, authenticated rate limits and sanitized logging. Do not restore token-printing setup code.
 - Keep Sites owner-only. Trust identity headers only behind the authenticated hosting boundary. Check identity, origin and action server-side. Validate Google destinations and redirects. Never forward credentials to the redirect target. Regular log requests must not override the saved endpoint or token.
 - The Worker encrypts the connection per user with AES-GCM in R2 (BUCKET). CONNECTION_KEY is a separate runtime secret. Preserve both across releases. Never persist credentials in browser storage or include them in URLs. Forgetting a connection and revoking a token are distinct operations.
 - Do not rotate keys, change permissions, merge PRs, publish releases or touch live care records unless the user authorizes that operation. Never test with fake entries on the live sheet.

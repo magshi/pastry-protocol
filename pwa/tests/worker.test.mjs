@@ -7,7 +7,8 @@ const origin='https://croissant.example';
 const endpoint='https://script.google.com/macros/s/test-deployment/exec';
 function req(body,headers={}){return new Request(origin+'/api/log',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin,'oai-authenticated-user-id':'mock-owner',...headers},body:JSON.stringify(body)})}
 const objects=new Map();
-const env={CONNECTION_KEY:'ab'.repeat(32),BUCKET:{
+const env={PWA_TOKEN:'mock',CONNECTION_KEY:'ab'.repeat(32),BUCKET:{
+ list:async()=>({objects:[{key:name}],truncated:false}),
  put:async(k,v)=>objects.set(k,v),delete:async k=>objects.delete(k),
  get:async k=>objects.has(k)?{arrayBuffer:async()=>objects.get(k).buffer}:null
 }};
@@ -16,9 +17,9 @@ const worker={fetch:r=>app.fetch(r,env)};
 const encode=s=>new TextEncoder().encode(s);
 const key=await crypto.subtle.importKey('raw',new Uint8Array(32).fill(171),'AES-GCM',false,['encrypt']);
 const name='connection/v1/mock-owner',iv=crypto.getRandomValues(new Uint8Array(12));
-const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encode(name)},key,encode(JSON.stringify({endpoint,token:'mock'})));
+const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encode(name)},key,encode(JSON.stringify({endpoint,token:'retired'})));
 objects.set(name,new Uint8Array([...iv,...new Uint8Array(cipher)]));
-const scope=Array.from(iv).join('-');
+const oldScope=Array.from(iv).join('-'),scope='app-'+oldScope;
 test('settings are read only and existing connections cannot be replaced or deleted',async()=>{
  const html=await (await worker.fetch(new Request(origin))).text();
  assert.doesNotMatch(html,/connectForm|forgetBtn|type="password"/);
@@ -217,13 +218,13 @@ test('token-only secret uses the sole encrypted destination and never falls back
  try{
   const state=await (await status()).json();
   assert.equal(state.success,true);
-  assert.notEqual(state.scope,scope);
+  assert.equal(state.scope,scope);
   assert.ok(!JSON.stringify(state).includes('mock-app'));
   assert.equal((await (await status(local,{'oai-authenticated-user-id':'other'})).json()).success,false);
   for(const part of [{PWA_OWNER_ID:'mock-owner'},{PWA_EXEC_URL:endpoint},{PWA_TOKEN:''},{PWA_TOKEN:' '},{PWA_EXEC_URL:''}]){
    assert.equal((await status({...local,...part})).status,503);
   }
-  assert.equal((await app.fetch(req({action:'am_insulin',scope,value:1,expected_date}),local)).status,409);
+  assert.equal((await app.fetch(req({action:'am_insulin',scope:oldScope,value:1,expected_date}),local)).status,409);
   const read=()=>app.fetch(req({action:'care_week',scope:state.scope}),local);
   assert.equal((await (await read()).json()).success,false);
   assert.deepEqual(calls,[[endpoint,{action:'care_week',token:'mock-app'}]]);
@@ -233,7 +234,9 @@ test('token-only secret uses the sole encrypted destination and never falls back
   assert.equal((await read()).status,503);
   assert.equal(calls.length,1);
   const {PWA_TOKEN,...legacy}=local;
-  assert.equal((await (await status(legacy)).json()).scope,scope);
+  assert.equal((await status(legacy)).status,503);
+  assert.equal((await app.fetch(req({action:'today'}),legacy)).status,503);
+  assert.equal(calls.length,1);
  }finally{globalThis.fetch=original}
 });
 

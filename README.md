@@ -33,7 +33,7 @@ Open the private Site in Safari, sign in and choose Share → Add to Home Screen
 
 Keep the Site owner-only. Preserve `BUCKET` and `CONNECTION_KEY` across releases.
 
-- **One existing encrypted connection** — In Site settings → Environment variables, add only `PWA_TOKEN` with **Secret** enabled. Match the Apps Script property, deploy the updated frontend with that environment, then reopen the app and check Glucose history. The signed-in user must own the only saved connection. The app uses its saved URL and leaves the encrypted record untouched. An invalid secret does not trigger a retry with the old token. Removing the variable and redeploying restores the saved token if still valid. Leave `API_TOKEN` in Apps Script while Siri depends on it.
+- **One existing encrypted connection** — In Site settings → Environment variables, add only `PWA_TOKEN` with **Secret** enabled. Match the Apps Script property, deploy the updated frontend with that environment, then reopen the app and check Glucose history. The signed-in user must own the only saved connection. The app uses its saved URL and leaves the encrypted record untouched. The Worker requires the runtime secret and ignores any old token in the encrypted record.
 - **Fresh installation or explicit override** — Set all three private runtime values together, `PWA_OWNER_ID` (authenticated Sites user ID), `PWA_EXEC_URL` (Apps Script web app URL) and `PWA_TOKEN`. Only the specified user can use this connection. Partial owner or URL configuration blocks access.
 
 The dashboard displays the latest records and today's AM/PM entries. Verified blank fields show **+ Add**. Recorded values replace that action. Open **Today’s entries** for the daily record and **Settings** for sync status and refresh. Tap an empty field to open its entry form. Log shots immediately after giving them. The app never queues offline writes.
@@ -95,13 +95,13 @@ Responses contain `success` and `message`. Duplicate requests may also contain `
 
 ## Updating an existing installation
 
-Set SPREADSHEET_ID and TIMEZONE in your existing project's script properties before replacing the code. Keep legacy API_TOKEN only during migration. Delete it after testing both replacements. Save, then Deploy > Manage deployments > Edit > New version > Deploy. This preserves the URL and shortcut payloads. GitHub changes do not deploy automatically.
+Set SPREADSHEET_ID and TIMEZONE in your existing project's script properties before replacing the code. Before deploying v2.3.0, migrate any shortcuts using API_TOKEN to a new SIRI_TOKEN. Keep PWA_TOKEN separate. The legacy property is ignored even if present. Save, then Deploy > Manage deployments > Edit > New version > Deploy. This preserves the URL and shortcut payloads. GitHub changes do not deploy automatically.
 
 ## Security rollout
 
 To rotate one credential, replace its Script Property, update that client and verify last_glucose. Update every shortcut that embeds the Siri token. A revoked credential stops working immediately.
 Check project editors, old active deployments and sheet sharing (including inherited access and Publish to web). Restrict access with the owner. If moving to a dedicated account, grant it editor access only to the intended sheet and update both clients to its new deployment URL.
-Set unique random SIRI_TOKEN and PWA_TOKEN. Test last_glucose separately with each, then delete API_TOKEN. Old clients using that value will stop working. Retire unused deployments, which may still execute older code. Do not paste credentials in URLs, Git, logs or chat.
+Use distinct random credentials. Update the token value in the shared Siri helper or each direct shortcut. Verify Last Glucose and the app dashboard, then delete API_TOKEN. Old clients using that value will stop working. Retire unused deployments, which may still execute older code. Do not paste credentials in URLs, Git, logs or chat.
 Authenticated requests have a 60/minute fixed window per slot. This cannot prevent unauthenticated quota exhaustion. The script’s audit log includes the client label, action, success, processing stage and elapsed milliseconds. The PWA cannot mark skips. Both clients can read `today` (date, cycles.am and cycles.pm with display strings glucose, dose, time, readings +1 to +11). Blank entries do not establish that a shot was missed.
 For remarks, generate a fresh UUID as request_id per new note and reuse on retries. The last 50 IDs are reserved before writing under the script lock. An interrupted save can leave a reservation without a note. Verify in Sheets before creating a new request. Legacy requests without IDs have no replay protection.
 
