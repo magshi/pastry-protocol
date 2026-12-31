@@ -329,3 +329,15 @@ test('month proxy limits the requested range and projects only known chart field
  days[29].date=days[28].date;
  assert.equal((await read(30)).status,502);
 });
+test('repeat readings are projected without private fields, malformed rows fail closed',async t=>{
+ const local={PWA_OWNER_ID:'mock-owner',PWA_EXEC_URL:endpoint,PWA_TOKEN:'mock'};
+ const cycle={glucose:'',time:'',dose:'',readings:Array(11).fill('')};
+ const days=Array.from({length:7},(_,n)=>({date:new Date(Date.UTC(2026,0,1-n)).toISOString().slice(0,10),cycles:{am:cycle,pm:cycle}}));
+ const extra={key:'pm',hour:6,minutes:350,value:145,at:Date.parse('2026-01-01T09:00Z')};
+ days[1].extra=[{...extra,secret:'private'}];
+ t.mock.method(globalThis,'fetch',async()=>Response.json({success:true,date:days[0].date,days,remarks:'',message:'ok'}));
+ const read=()=>app.fetch(req({action:'care_week'}),local);
+ assert.deepEqual((await (await read()).json()).days[1].extra,[extra]);
+ days[1].extra[0].hour=1;
+ assert.equal((await read()).status,502);
+});

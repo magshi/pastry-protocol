@@ -64,6 +64,12 @@ Create a shortcut named `Add Remark` (or `Croissant Remark`). Ask for Input with
 
 ### Mid Cycle
 
+On the first new glucose save, Apps Script creates **Readings** in the same spreadsheet. It shares the spreadsheet’s visibility. No new shortcut fields or setup are needed. Existing data stays in the annual tabs. There is no backfill.
+
+The first reading for a slot stays in its annual cell. New pre-shots and first mid-cycle tests also get an **Annual** copy in Readings. If a +1 to +11 cell already holds a numeric reading, confirm a separate test only if you actually retested. The new **Additional** row appears in history, today’s timeline by local logging date, and last glucose. Its sheet cycle stays with the original shot, even overnight. Identical values from fresh previews are allowed. Reusing a confirmation cannot add another row. Formula cells, ambiguous values and pre-shot replacements remain blocked.
+
+The time is when the preview started for mid-cycle tests or when the script received a pre-shot, not a meter timestamp. Keep the Readings headers and epoch column intact. Annual copies are informational. Correct a first reading on the annual tab and a repeat in Readings. If a save times out, inspect both tabs before retrying. The two writes are separate and a failed copy does not undo an annual save.
+
 Ask for the glucose number, then POST token, action=mid_cycle, stage=preview and value. If success is true, speak the returned message and ask for explicit verbal confirmation. On Yes, POST the same token, action and value, stage=commit, and the measured_at and confirmation fields from the preview response. Speak the returned message. Otherwise cancel without a write. Confirmations expire after five minutes. The closest +1 through +11 bucket is selected from the last recorded shot, including overnight cycles; the exact logging timestamp is stored in a note.
 
 ## API and limitations

@@ -55,3 +55,12 @@ test('older deployments label the returned range and correct the toggle',async()
  await c.loadWeek();
  assert.equal(nodes.weekState.textContent,"");
 });
+test('same-hour readings remain individually selectable in logging order',()=>{
+ const d=day('2026-12-31');
+ d.cycles.pm.readings[5]='159';
+ d.logged={pm:{6:Date.parse('2027-01-01T09:20Z')}};
+ d.extra=[42,31].map(m=>({key:'pm',hour:6,at:Date.parse('2027-01-01T09:'+m+'Z'),minutes:330+m,value:159}));
+ const points=ctx.historyDays([d],now)[0].points;
+ assert.deepEqual(Array.from(points,p=>p.when),[20,31,42].map(m=>'Logged 1:'+m+' AM · Jan 1'));
+ assert.ok(points[0].slot<points[1].slot&&points[1].slot<points[2].slot);
+});

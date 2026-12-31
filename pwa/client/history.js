@@ -45,10 +45,19 @@ function historyDays(source,now=Date.now()){
      const local=pacific(stamp);
      when=(logged?"Logged ":"Est. ")+clockLabel(local.at)+(local.date===d.date?"":" · "+historyDate(local.date));
     }
-    day.points.push({hour:h,key,label:label+(h?" +"+h:" pre-shot"),when,
-     value:numeric?number:null,raw:value,slot:((key==="pm"?12:0)+h+1)/25});
+    const fraction=logged&&start!==null&&h ? Math.min(h+.5,Math.max(h-.5,(at-start)/3600000)):h;
+    day.points.push({at:logged?at:0,hour:h,key,label:label+(h?" +"+h:" pre-shot"),when,
+     value:numeric?number:null,raw:value,slot:((key==="pm"?12:0)+fraction+1)/25});
    });
+   for(const r of d.extra||[]){
+    if(r.key!==key)continue;
+    const local=pacific(r.at);
+    day.points.push({at:r.at,hour:r.hour,key,label:label+" +"+r.hour,
+     when:"Logged "+clockLabel(local.at)+(local.date===d.date?"":" · "+historyDate(local.date)),
+     value:r.value,slot:((key==="pm"?12:0)+r.minutes/60+1)/25});
+   }
   }
+  day.points.sort((a,b)=>a.key.localeCompare(b.key)||a.hour-b.hour||a.at-b.at);
   return day;
  });
 }

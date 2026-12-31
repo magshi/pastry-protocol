@@ -63,3 +63,10 @@ test('closed journal makes no requests, ignores late responses and flags changed
  const third=c.loadJournal();resolve({success:false});await third;
  assert.match(el.today.textContent,/incomplete/);
 });
+test('a repeat after midnight appears today without moving its original across midnight',()=>{
+ const pm=blank();pm.readings[4]='121';
+ const old={date:'2026-12-29',cycles:{pm},logged:{pm:{5:Date.parse('2026-12-30T07:55Z')}},
+  extra:[{key:'pm',hour:5,value:121,at:Date.parse('2026-12-30T08:05Z')}]};
+ const rows=ctx.timelineRows(data(),{days:[data(),old]},now);
+ assert.equal(rows.length,1);assert.equal(rows[0].at,5);assert.equal(rows[0].estimated,false);
+});

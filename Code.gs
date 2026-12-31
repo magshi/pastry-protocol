@@ -39,7 +39,7 @@ function careWeek(ss, now, daysRequested) {
   const today = day(now);
   const count = [14,30].includes(daysRequested) ? daysRequested : 7;
   const vial = {openings:[]};
-  const rows = history(ss,now,true,count,vial);
+  const rows = withReadings(ss,history(ss,now,true,count,vial),now);
   const days = [];
   let date = today;
   for (let n=0;n<count;n++,date=previousDay(date)) {
@@ -61,7 +61,7 @@ function careWeek(ss, now, daysRequested) {
         return at ? at.getTime() : null;
       });
     }
-    days.push({date,cycles,logged,vialOpened:vial.openings.includes(date)});
+    days.push({date,cycles,logged,extra:row.extra||[],vialOpened:vial.openings.includes(date)});
   }
   const remarks = rows.find(r=>r.date===today)?.values[30] || '';
   return reply(true,'Recent sheet entries.',{date:today,days,remarks});
@@ -141,7 +141,7 @@ function handleRequest(e, audit) {
     const c = CYCLES[cycle];
     const label = cycle.toUpperCase();
     if (action === 'am_preshot' || action === 'pm_preshot') {
-      return writeGlucose(row, c.bg, glucose(p.value), `${cycleName(cycle)} pre-shot`, now, 'preshot');
+      return writeGlucose(row, c.bg, glucose(p.value), `${cycleName(cycle)} pre-shot`, now, 'preshot',ss,today+' '+label);
     }
     if (action === 'am_insulin' || action === 'pm_insulin' || action === 'am_skip' || action === 'pm_skip') {
       // Log ONLY after administration, or after deciding to skip.
@@ -218,7 +218,7 @@ function positive(v, label) {
 }
 function glucose(v) {
   const n = positive(v, 'glucose reading');
-  if (!Number.isInteger(n)) fail('Glucose must be a whole number in milligrams per deciliter.');
+  if (!Number.isSafeInteger(n)) fail('Glucose must be a whole number in milligrams per deciliter.');
   return n;
 }
 function yearSheet(ss, year, required = true) {
@@ -347,18 +347,75 @@ function dashboardHistory(ss,now,vial) {
 function readingNote(row, col, value, measured, kind) {
   return `Siri Logger v2: ${JSON.stringify({date:row.date,col,value,at:measured.toISOString(),kind})}`;
 }
-function writeGlucose(row, col, value, label, measured, kind, detail = '') {
+// Annual cells remain authoritative for first readings. Only Additional
+// rows supplement them. Never put a token or a confirmation in the sheet.
+const READING_HEADER=['Logged at','Glucose (mg/dL)','Sheet cycle','Hour','Elapsed minutes','Entry','Logged (epoch ms)'];
+function readingLog(ss,create=false) {
+  let sheet=ss.getSheetByName('Readings');
+  if (!sheet && create) {
+    sheet=ss.insertSheet('Readings');
+    sheet.getRange(1,1,1,READING_HEADER.length).setValues([READING_HEADER]);
+    sheet.setFrozenRows(1);
+    sheet.setColumnWidth(1,180);
+    sheet.setColumnWidth(3,145);
+    sheet.setColumnWidth(7,150);
+    sheet.getRange('A2:A').setNumberFormat('yyyy-mm-dd hh:mm:ss');
+    sheet.getRange('C2:C').setNumberFormat('@');
+  }
+  if (!sheet) return null;
+  const last=sheet.getLastRow();
+  const rows=sheet.getRange(1,1,Math.max(1,last),READING_HEADER.length).getValues();
+  if (READING_HEADER.some((name,i)=>rows[0][i]!==name))
+    fail('Not saved or read. Check the Readings tab headers before continuing.');
+  return {sheet,rows:rows.slice(1)};
+}
+function appendReading(log,measured,value,cycle,hour,minutes,type) {
+  log.sheet.appendRow([measured,value,cycle,hour,minutes,type,measured.getTime()]);
+  SpreadsheetApp.flush();
+}
+function withReadings(ss,rows,now) {
+  const log=readingLog(ss);
+  if (!log) return rows;
+  const index=new Map(rows.map(row=>[row.date,row]));
+  const seen=new Set();
+  for (const [,value,cycle,hour,minutes,type,at] of log.rows) {
+    if (type!=='Additional') continue;
+    const match=/^(\d{4}-\d{2}-\d{2}) (AM|PM)$/.exec(cycle);
+    const row=match && index.get(match[1]);
+    if (!row) continue;
+    if (!Number.isSafeInteger(value)||value<1||!Number.isInteger(hour)||hour<1||hour>11||
+        !Number.isInteger(minutes)||Math.round(minutes/60)!==hour||
+        !Number.isSafeInteger(at)||at<=0||at>now.getTime()||
+        (day(new Date(at))!==row.date && previousDay(day(new Date(at)))!==row.date))
+      fail('Check the Readings tab. A repeat reading could not be verified.');
+    const id=cycle+' '+at;
+    if (seen.has(id)) fail('Check for duplicate entries in Readings.');
+    seen.add(id);
+    if (!row.extra) row.extra=[];
+    row.extra.push({key:match[2].toLowerCase(),hour,value,at,minutes});
+  }
+  return rows;
+}
+function writeGlucose(row,col,value,label,measured,kind,ss,cycle,hour=0,minutes='',detail='',log=null) {
   const cell = row.sheet.getRange(row.number, col);
   if (!cell.isBlank()) {
     const old = cell.getDisplayValue();
     const same = old.trim() !== '' && Number(old) === value;
     return reply(false, `${same ? 'Already recorded' : 'Not saved'}: ${label} contains ${old || 'a formula'}. No new reading was saved.`, {already_recorded:same});
   }
+  const target=log || readingLog(ss,true);
+  if (!cell.isBlank()) return reply(false,'Not saved. The glucose cell changed. Check the sheet.');
   const humanNote = detail || `Siri logged: ${Utilities.formatDate(measured,timezone(),'yyyy-MM-dd h:mm a')} local time (logging time, not independently verified measurement time).`;
   const note = [cell.getNote(), humanNote, readingNote(row,col,value,measured,kind)].filter(Boolean).join('\n');
   cell.setValue(value);
   cell.setNote(note);
   SpreadsheetApp.flush();
+  // The tabs cannot be committed atomically. Never retry an ambiguous append.
+  try {
+    appendReading(target,measured,value,cycle,hour,minutes,'Annual');
+  } catch (_) {
+    return reply(true,label+' saved in the annual tab. Check Readings because its copy is unconfirmed. Do not log again.');
+  }
   return reply(true, `${label} of ${cell.getDisplayValue()} saved${kind === 'mid_cycle' && row.date !== day(measured) ? ' to the previous day’s cycle' : ''}.`);
 }
 function noteTime(row, col, value, now, kind, shot, cycle) {
@@ -426,13 +483,13 @@ function lastInsulin(ss, now) {
   return reply(result.success,result.message);
 }
 function lastGlucose(ss, now) {
-  const result = glucoseSummary(history(ss,now,true),now);
+  const result = glucoseSummary(withReadings(ss,history(ss,now,true),now),now);
   return reply(result.success,result.message);
 }
 // Share a single sheet snapshot across all three dashboard sections.
 function overview(ss, now) {
   const vial={opened:''};
-  const rows = dashboardHistory(ss,now,vial);
+  const rows = withReadings(ss,dashboardHistory(ss,now,vial),now);
   const date = day(now);
   const row = rows.find(r=>r.date===date);
   if (!row) fail(`No row for ${date}. Check the annual tab.`);
@@ -469,6 +526,11 @@ function glucoseSummary(rows, now) {
   let cutoff='';
   for (const row of rows) {
     if (cutoff && row.date < cutoff) break;
+    for (const r of row.extra||[]) {
+      if (!cutoff) cutoff=previousDay(previousDay(row.date));
+      items.push({value:r.value,order:r.at,estimate:r.at,at:new Date(r.at),
+        label:r.key.toUpperCase()+' plus '+r.hour,date:row.date,hour:r.hour});
+    }
     for (const cycle of ['am','pm']) {
       const c=CYCLES[cycle], label=cycle.toUpperCase();
       if (!row.values[c.bg-1].trim() && !row.values.slice(c.time,c.time+11).some(v=>v.trim())) continue;
@@ -485,6 +547,9 @@ function glucoseSummary(rows, now) {
         // their original cycle order, but never report a guessed future time.
         const legacy=hour ? legacyMidTime(row,col,now) : null;
         const estimate=legacy ? legacy.getTime() : base.getTime()+hour*3600000;
+        // A repeat is later than the original in its slot, even when a
+        // manually entered original has only a rounded time.
+        if (!at && row.extra?.some(r=>r.key===cycle && r.hour===hour)) continue;
         const order=at ? at.getTime() : Math.min(estimate,now.getTime());
         if (!cutoff) cutoff=previousDay(previousDay(row.date));
         items.push({value,order,estimate,at,canEstimate:!!(legacy || validShot),label:hour?`${label} plus ${hour}`:`${cycleName(cycle)} pre-shot`,date:row.date,hour});
@@ -531,18 +596,38 @@ function midCycle(ss, now, p, secret) {
   const h=Math.floor(t.minutes/60), m=t.minutes%60;
   const elapsed=[h?`${h} ${h===1?'hour':'hours'}`:'',m?`${m} ${m===1?'minute':'minutes'}`:''].filter(Boolean).join(' and ') || 'less than a minute';
   const stamp=measured.toISOString();
-  const payload=JSON.stringify([stamp,value,t.row.sheet.getSheetId(),t.row.number,t.col,t.shot.dose,t.shot.clock]);
-  const sig=signature(secret,payload);
-  if (commit && p.confirmation!==sig) fail('The reading or target changed. Start Mid Cycle again.');
   const cell=t.row.sheet.getRange(t.row.number,t.col);
-  if (!cell.isBlank()) {
-    const old=cell.getDisplayValue();
-    const same=old.trim()!=='' && Number(old)===value;
-    return reply(false, `${same?'Already recorded':'Not saved'}: ${label} ${dateLabel(t.row.date,now)} contains ${old || 'a formula'}. No new reading was saved.`, {already_recorded:same});
+  const occupied=!cell.isBlank();
+  const old=occupied?cell.getDisplayValue().trim():'';
+  if (occupied && (cell.getFormula() || !/^\d+$/.test(old) || !Number.isSafeInteger(+old) || +old<1))
+    return reply(false,'Not saved. Check the existing '+label+' cell before logging.');
+  const cycle=t.row.date+' '+t.cycle.toUpperCase();
+  const log=readingLog(ss);
+  const existing=log ? log.rows.filter(r=>r[2]===cycle && r[3]===t.hour) : [];
+  if (existing.some(r=>r[6]===measured.getTime()))
+    return reply(false,'Already recorded. Check Readings. No new reading was saved.',{already_recorded:true});
+  const payload=JSON.stringify([stamp,value,t.row.sheet.getSheetId(),t.row.number,t.col,t.shot.dose,t.shot.clock,old,existing.length]);
+  const sig=signature(secret, payload);
+  if (commit && p.confirmation!==sig) {
+    if (occupied && +old===value) return reply(false,'Already recorded in this cell. Check both tabs. No new reading saved.',{already_recorded:true});
+    fail('The reading or target changed. Check both tabs and start Mid Cycle again.');
   }
-  if (!commit) return reply(true, `The reading is ${value}, ${elapsed} after the ${cycleName(t.cycle).toLowerCase()} shot${t.row.date!==day(now)?' yesterday':''}. Save to ${label}?`, {measured_at:stamp,confirmation:sig});
-  const note=`Siri reading: ${Utilities.formatDate(measured,timezone(),'yyyy-MM-dd h:mm a')} local time; ${elapsed} after recorded injection (${t.shot.clock}, ${t.row.date}). Rounded to +${t.hour}.`;
-  return writeGlucose(t.row,t.col,value,label,measured,'mid_cycle',note);
+  if (!commit) {
+    const question=occupied
+      ? label+' already contains '+old+'. Keep it and save '+value+' as a separate test in Readings?'
+      : 'Save to '+label+'?';
+    return reply(true,'The reading is '+value+', '+elapsed+' after the '+cycleName(t.cycle).toLowerCase()+' shot. '+question,
+      {measured_at:stamp,confirmation:sig});
+  }
+  if (occupied) {
+    const target=log || readingLog(ss,true);
+    if (cell.getFormula() || cell.getDisplayValue().trim()!==old)
+      return reply(false,'The reading or target changed. Check the sheet and start Mid Cycle again.');
+    appendReading(target,measured,value,cycle,t.hour,t.minutes,'Additional');
+    return reply(true,'Saved '+value+' separately in Readings for '+label+' '+dateLabel(t.row.date,now)+'. Kept '+old+' in the annual tab.');
+  }
+  const note='Reading logged '+Utilities.formatDate(measured,timezone(),'yyyy-MM-dd h:mm a')+' local time, '+elapsed+' after recorded injection ('+t.shot.clock+'). Rounded to +'+t.hour+'.';
+  return writeGlucose(t.row,t.col,value,label,measured,'mid_cycle',ss,cycle,t.hour,t.minutes,note,log);
 }
 
 // Remarks are ordinary cell text, not Google Sheets cell notes.

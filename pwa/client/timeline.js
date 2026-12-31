@@ -54,7 +54,15 @@ function timelineRows(data,history,now=Date.now()){
    const hour=i+1,label="Mid-cycle · "+key.toUpperCase()+" +"+hour;
    const ms=base===null?null:base+hour*3600000;
    const approx=ms===null?null:pacific(ms);
-   const exact=latest&&latest[1]===v&&latest[2]===key.toUpperCase()&&+latest[3]===hour
+   const sheetDay=history?.days.find(d=>d.date===date);
+   const stamp=sheetDay?.logged?.[key]?.[hour];
+   if(stamp){
+    const local=pacific(stamp);
+    if(local.date===day)add(local.at,label,reading(v));
+    return;
+   }
+   // A summary may refer to a repeat with the same value as the first test.
+   const exact=!sheetDay?.extra&&latest&&latest[1]===v&&latest[2]===key.toUpperCase()&&+latest[3]===hour
     ?clockMinutes(latest[4]+":"+(latest[5]||"00")+" "+latest[6]):null;
    // A rounded +hour can straddle midnight. Only match a logged summary
    // when it falls within the same shot window.
@@ -68,6 +76,12 @@ function timelineRows(data,history,now=Date.now()){
  for(const key of ["am","pm"])cycle(data.cycles[key],key,day);
  const prior=history?.days[1];
  if(prior?.cycles)cycle(prior.cycles.pm,"pm",prior.date);
+ for(const d of history?.days.slice(0,2)||[]){
+  for(const r of d.extra||[]){
+   const local=pacific(r.at);
+   if(local.date===day)add(local.at,"Mid-cycle · "+r.key.toUpperCase()+" +"+r.hour, r.value+" mg/dL");
+  }
+ }
  let note;
  for(const line of (history?.remarks||"").split(/\r?\n/)){
   const m=/^((?:0?[1-9]|1[0-2]):[0-5]\d [AP]M):\s*(.*)$/i.exec(line);
@@ -109,7 +123,7 @@ async function loadJournal(){
  const status=$("today");
  try{
   drawJournal(data);
-  status.textContent="Checking remarks and overnight readings…";
+  status.textContent="Checking repeat readings, remarks and overnight entries…";
   const r=await readHistory(7,true);
   if(!current())return;
   if(!r.success||r.date!==data.date||!r.days[0]?.cycles)throw Error();
