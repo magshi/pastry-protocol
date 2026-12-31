@@ -47,7 +47,7 @@ async function handleLog(request,env,measure){
   if(!writes.has(p.action)&&!reads.has(p.action))return err("Unknown action.");
   if(p.action==="remarks"){
     if(typeof p.value!=="string"||!p.value.trim()||p.value.trim().length>2000)return err("Remark must contain 1 to 2000 characters.");
-  }else if(writes.has(p.action)&&(!Number.isFinite(p.value)||p.value<=0||((p.action.endsWith("preshot")||p.action==="mid_cycle")&&!Number.isInteger(p.value))))return err("Invalid reading or dose.");
+  }else if(writes.has(p.action)&&(!Number.isFinite(p.value)||p.value<=0||((p.action.endsWith("preshot")||p.action==="mid_cycle")&&!Number.isSafeInteger(p.value))))return err("Invalid reading or dose.");
   const payload={token:p.token,action:p.action,...(writes.has(p.action)?{value:p.action==="remarks"?p.value.trim():p.value}:{})};
   if(p.action==="today")payload.summary=true;
   if(p.action==="care_week"&&[14,30].includes(p.days))payload.days=p.days;
@@ -103,6 +103,7 @@ async function handleLog(request,env,measure){
       if(!Array.isArray(r.days)||![7,14,30].includes(r.days.length)||r.days.length>(payload.days||7)||typeof r.remarks!=="string"||r.remarks.length>50000||
          !/^\d{4}-\d{2}-\d{2}$/.test(r.date))return err("Incomplete week.",502);
       result.date=r.date;
+      const localDate=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"});
       result.days=r.days.map((d,n)=>{
         const date=new Date(Date.parse(r.date+"T12:00:00Z")-n*86400000).toISOString().slice(0,10);
         if(d.date!==date)throw Error();
@@ -110,10 +111,15 @@ async function handleLog(request,env,measure){
         const result={date,cycles:projectCycles(d.cycles),vialOpened:d.vialOpened===true};
         if(d.extra!==undefined){
           if(!Array.isArray(d.extra))throw Error();
+          const seen=new Set();
+          const tomorrow=new Date(Date.parse(date+"T12:00Z")+86400000).toISOString().slice(0,10);
           result.extra=d.extra.map(({key,hour,value,at,minutes})=>{
             if(!["am","pm"].includes(key)||!Number.isInteger(hour)||hour<1||hour>11||
                !Number.isSafeInteger(value)||value<=0||!Number.isSafeInteger(at)||at<=0||at>Date.now()||
                !Number.isInteger(minutes)||Math.round(minutes/60)!==hour)throw Error();
+            const logged=localDate.format(at);
+            if((logged!==date&&logged!==tomorrow)||seen.has(key+at))throw Error();
+            seen.add(key+at);
             return {key,hour,value,at,minutes};
           });
         }

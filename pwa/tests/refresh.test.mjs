@@ -71,3 +71,36 @@ test('resume over midnight schedules one read after a busy operation',async()=>{
   ctx.updateClock();
   assert.equal(refreshes,1);
 });
+
+test('rapid chart changes share one read and return only the requested window',async()=>{
+ let calls=0,finish;
+ const c=vm.createContext({scope:'a',clockDay:()=>1,config:true,
+  request:()=>{calls++;return new Promise(resolve=>finish=resolve)}});
+ vm.runInContext(clientSource('reads'),c);
+ const chart=c.readHistory(30),week=c.readHistory(7),journal=c.readHistory(7,true),fortnight=c.readHistory(14);
+ assert.equal(calls,1);
+ finish({success:true,days:Array.from({length:30},(_,i)=>i)});
+ assert.equal((await week).days.at(-1),6);
+ assert.equal((await fortnight).days.length,14);
+ assert.equal((await chart).days.length,30);
+ assert.equal((await journal).days.length,30);
+ const fresh=c.readHistory(7);
+ assert.equal(calls,2);
+ finish({success:false,message:'Offline'});
+ assert.equal((await fresh).success,false);
+});
+
+test('a late December response cannot replace January history',async()=>{
+ let finish,day='2026-12-31';
+ const el={week:{open:true},weekState:{},weekData:{replaceChildren(){},append(v){this.value=v}}};
+ const ctx=vm.createContext({$:id=>el[id],document:{hidden:false},config:true,clockDay:()=>day,
+  readHistory:()=>new Promise(r=>finish=r)});
+ vm.runInContext(clientSource('history'),ctx);
+ ctx.weekChart=days=>days[0];
+ const stale=ctx.loadWeek(),old=finish;
+ day='2027-01-01';
+ const next=ctx.loadWeek();
+ finish({success:true,date:day,days:Array(7).fill('new')});await next;
+ old({success:true,date:'2026-12-31',days:Array(7).fill('stale')});await stale;
+ assert.equal(el.weekData.value,'new');
+});

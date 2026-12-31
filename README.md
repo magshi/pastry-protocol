@@ -129,11 +129,11 @@ The seven-day view prints recorded insulin units. Longer ranges show relative do
 
 The private PWA-only `care_week` action defaults to seven days. If a shorter range appears, deploy the updated `Code.gs` as a new version of the existing Apps Script deployment to enable 30 days, historical logging times and vial markers.
 
-Today's remarks appear as plain text in the expanded view. The weekly response stays out of the saved dashboard. Under **Add remark**, tap a topic to insert an editable label. Enter the details yourself and review them before saving. Medication prompts never create an insulin entry or infer administration.
+Today's remarks appear as plain text in the expanded view. History and remarks stay out of the saved dashboard. Switching to a shorter range while a longer request is in progress reuses the same read. Refreshing or saving starts a fresh read. Under **Add remark**, tap a topic to insert an editable label. Enter the details yourself and review them before saving. Medication prompts never create an insulin entry or infer administration.
 
 ### Unconfirmed saves
 
-If a save loses its response, the app checks the dashboard without repeating the write. **Save unconfirmed** stays visible until you check the spreadsheet and select **I checked the sheet**. This only dismisses the warning. A missing entry during a refresh does not prove the request failed. Check your own administration records too. The tab remembers only the affected entry types and dates for recovery in session storage. Closing the tab or blocking storage can discard that warning.
+If a pre-shot, insulin or remark form stays open past Pacific midnight, reopen it to confirm the new date. Mid-cycle readings follow their confirmed shot cycle. If a save loses its response, the app checks the dashboard without repeating the write. **Save unconfirmed** stays visible until you check the spreadsheet and select **I checked the sheet**. This only dismisses the warning. A missing entry during a refresh does not prove the request failed. Check your own administration records too. The tab remembers only the affected entry types and dates for recovery in session storage. Closing the tab or blocking storage can discard that warning.
 
 ### Request timings
 

@@ -261,3 +261,31 @@ test('month history projects verified timestamps and multiple vial dates without
  assert.equal(r.days[0].logged.pm[6],null);
  assert.ok(!JSON.stringify(r).includes('secret'));
 });
+
+test('Siri and app contending for one insulin slot cannot both record it',()=>{
+ const run=context({PWA_TOKEN:'app',SIRI_TOKEN:'voice',SPREADSHEET_ID:'mock'});
+ const result=run(`
+ let locked=false,writes=0,overlap;
+ const slot=['',''];
+ LockService={getScriptLock:()=>{let held=false;return {
+   tryLock(){if(locked)return false;held=locked=true;return true},
+   hasLock:()=>held,releaseLock(){held=locked=false}
+ }}};
+ admit=()=>true;
+ SpreadsheetApp={openById:()=>({}),flush(){}};
+ day=()=> '2027-01-01';
+ Utilities={formatDate:(_,zone,f)=>f==='H'?'7':f==='m'?'30':'7:30 AM'};
+ shotTime=()=>new Date(1);
+ const submit=token=>handleRequest({postData:{contents:JSON.stringify({
+  token,action:'am_insulin',value:1,expected_date:day()
+ })}},()=>{});
+ findRow=()=>({number:7,sheet:{getRange:()=>({
+   isBlank:()=>!slot[0],setNumberFormat(){},getDisplayValues:()=>[slot],
+   setValues(){writes++;overlap=submit('voice');slot[0]='1';slot[1]='7:30 AM'}
+ })}});
+ const app=submit('app'),retry=submit('voice');
+ ({app,overlap,retry,writes,locked})`);
+ assert.ok(result.app.success);assert.match(result.overlap.message,/Sheet busy/);
+ assert.equal(result.retry.already_recorded,true);
+ assert.equal(result.writes,1);assert.equal(result.locked,false);
+});

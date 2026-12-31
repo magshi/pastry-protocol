@@ -4,10 +4,11 @@ function clearWeek(){
  $("weekData").replaceChildren();
  $("weekState").textContent="";
 }
+const historyFormats=[false,true].map(full=>new Intl.DateTimeFormat("en-US",{
+ timeZone:"UTC",month:"short",day:"numeric",...(full?{weekday:"long"}:{})
+}));
 function historyDate(iso,full=false){
- return new Date(iso+"T12:00:00Z").toLocaleDateString("en-US",{
-  timeZone:"UTC",month:"short",day:"numeric",...(full?{weekday:"long"}:{})
- });
+ return historyFormats[full?1:0].format(new Date(iso+"T12:00:00Z"));
 }
 
 // Each column belongs to a sheet date. Do not move late PM readings

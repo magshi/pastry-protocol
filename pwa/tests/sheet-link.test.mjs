@@ -16,3 +16,10 @@ test('signed in home links directly to Sheets without exposing credentials',asyn
 test('omit link for missing identity, missing config or invalid ID',async()=>{
  for(const page of [await home(id,{}),await home(undefined),await home(id+'"/bad')])assert.ok(!page.includes('Open spreadsheet'));
 });
+test('configured owner restriction also applies to the sheet link',async()=>{
+ for(const viewer of ['owner','different']){
+  const page=await app.fetch(new Request('https://example.org/',{headers:{'oai-authenticated-user-id':viewer}}),
+   {CARE_SHEET_ID:id,PWA_OWNER_ID:'owner'});
+  assert.equal((await page.text()).includes(id),viewer==='owner');
+ }
+});

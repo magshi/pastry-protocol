@@ -6,7 +6,8 @@ function dashboard(request,env){
   const period=journalPeriod(new Date());
   const page=html.replaceAll("PERIOD",period).replace("PAPER",paper[period]);
   const id=env?.CARE_SHEET_ID;
-  if(!request.headers.get("oai-authenticated-user-id")||typeof id!=="string"||!/^[A-Za-z0-9_-]{20,100}$/.test(id))return page;
+  const viewer=request.headers.get("oai-authenticated-user-id");
+  if(!viewer||(env?.PWA_OWNER_ID!==undefined&&viewer!==env.PWA_OWNER_ID)||typeof id!=="string"||!/^[A-Za-z0-9_-]{20,100}$/.test(id))return page;
   const link='<a class="sheet-link" href="https://docs.google.com/spreadsheets/d/'+id+'/edit" target="_blank" rel="noopener noreferrer">Open spreadsheet</a>';
   return page.replace("<!--sheet-link-->",link);
 }

@@ -341,3 +341,16 @@ test('repeat readings are projected without private fields, malformed rows fail 
  days[1].extra[0].hour=1;
  assert.equal((await read()).status,502);
 });
+
+test('repeats cannot be doubled or attached to an unrelated date',async t=>{
+ const local={PWA_OWNER_ID:'mock-owner',PWA_EXEC_URL:endpoint,PWA_TOKEN:'mock'};
+ const cycle={glucose:'',time:'',dose:'',readings:Array(11).fill('')};
+ const days=Array.from({length:7},(_,n)=>({date:new Date(Date.UTC(2026,0,1-n)).toISOString().slice(0,10),cycles:{am:cycle,pm:cycle}}));
+ const item={key:'pm',hour:6,minutes:350,value:145,at:Date.parse('2026-01-01T09:00Z')};
+ t.mock.method(globalThis,'fetch',async()=>Response.json({success:true,date:days[0].date,days,remarks:'',message:'ok'}));
+ const read=()=>app.fetch(req({action:'care_week'}),local);
+ days[1].extra=[item,item];
+ assert.equal((await read()).status,502);
+ days[1].extra=[];days[4].extra=[item];
+ assert.equal((await read()).status,502);
+});
