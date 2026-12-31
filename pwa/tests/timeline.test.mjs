@@ -2,7 +2,7 @@ import {clientSource} from "../scripts/bundle.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-const code=clientSource('timeline');
+const code=clientSource('reads','timeline');
 const ctx=vm.createContext({});
 vm.runInContext(code,ctx);
 const blank=()=>({glucose:'',dose:'',time:'',readings:Array(11).fill('')});
@@ -46,7 +46,7 @@ test('yesterday’s PM cycle crosses midnight, new year and daylight saving chan
 test('closed journal makes no requests, ignores late responses and flags changed records',async()=>{
  const el={journal:{open:false},timeline:{},today:{}},d=data();
  let resolve,calls=0,draws=0;
- const c=vm.createContext({config:true,$:id=>el[id],document:{},clockDay:()=>d.date,d,
+ const c=vm.createContext({config:true,scope:'demo',$:id=>el[id],document:{},clockDay:()=>d.date,d,
   request:()=>{calls++;return new Promise(r=>resolve=r)}});
  vm.runInContext(code+';journalData=d',c);
  c.drawJournal=()=>draws++;

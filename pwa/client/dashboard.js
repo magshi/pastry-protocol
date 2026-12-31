@@ -17,6 +17,7 @@ async function refreshInside(){
  }
 }
 async function updateDashboard(){
+ resetHistoryReads();
  clearJournal();
  clearWeek();
  $("setupStatus").textContent="Checking the sheet…";
@@ -45,7 +46,6 @@ async function updateDashboard(){
   showCycles(snapshot.today,"fresh");
   journalData={...snapshot.today,glucose:g};
   $("today").textContent="";
-  if($("journal").open)loadJournal();
  }else{
   showCycles(fresh&&old?.today||null,"stale");
   $("today").textContent=r.success?"Check the sheet date and timezone.":r.message;
@@ -62,6 +62,7 @@ async function updateDashboard(){
   if(r.success&&!g.unreachable&&!i.unreachable)loadWeek();
   else $("weekState").textContent="History paused. Refresh to try again.";
  }
+ if(today&&$("journal").open)loadJournal();
  const complete=!!(today&&g.success&&i.success);
  $("retryActions").hidden=complete;
  $("setupStatus").textContent=complete?"Connected":([r,g,i].find(x=>x.unreachable)?.message||(!r.success?r.message:"Some entries couldn’t be verified. Check the sheet."));

@@ -70,8 +70,8 @@ document.querySelectorAll(".entry").forEach(form=>form.addEventListener("submit"
    if(typeof preview.measured_at!=="string"||typeof preview.confirmation!=="string"){setStatus(status,"The script did not return a valid preview. Nothing was committed.",false);return}
    if(!(await confirmMid(preview.message))){setStatus(status,"Canceled. No reading saved.",true);return}
    setStatus(status,"Saving…",true);
-   clearWeek();invalidate();r=await request(action,value,config,{stage:"commit",measured_at:preview.measured_at,confirmation:preview.confirmation});
-  }else{clearWeek();setStatus(status,"Saving…",true);if(remark){
+   resetHistoryReads();clearWeek();invalidate();r=await request(action,value,config,{stage:"commit",measured_at:preview.measured_at,confirmation:preview.confirmation});
+  }else{resetHistoryReads();clearWeek();setStatus(status,"Saving…",true);if(remark){
     if(!pendingRemark||pendingRemark.value!==value)pendingRemark={value,id:crypto.randomUUID()};
     r=await request(action,value,config,{request_id:pendingRemark.id,expected_date:entryDay});
     if(r.success)pendingRemark=null;
@@ -83,7 +83,11 @@ document.querySelectorAll(".entry").forEach(form=>form.addEventListener("submit"
    input.value="";
    form.closest("dialog").close();
    if(!remark)await refreshInside();
-   else if($("journal").open)loadJournal();
+   else {
+    resetHistoryReads();
+    if($("week").open)loadWeek();
+    if($("journal").open)loadJournal();
+   }
   }
  }catch(e){setStatus(status,e.message+" Check the sheet before retrying.",false)}
  finally{input.disabled=false;setBusy(false);if($("week").open&&!$("weekState").textContent&&!$("weekData").childElementCount)loadWeek()}

@@ -31,7 +31,7 @@ test('a hung response body cannot keep Settings checking or repaint after timeou
    return {ok:true,json:()=>new Promise(resolve=>{finish=resolve})};
   }});
  vm.runInContext(clientSource('api')+
- clientSource('cache','timeline','dashboard'),c);
+ clientSource('reads','cache','timeline','dashboard'),c);
  const pending=c.refresh();
  await new Promise(resolve=>setImmediate(resolve));
  assert.match(el.setupStatus.textContent,/Checking/);
