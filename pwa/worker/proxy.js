@@ -108,6 +108,15 @@ async function handleLog(request,env,measure){
         if(d.date!==date)throw Error();
         if(d.missing===true)return {date,missing:true};
         const result={date,cycles:projectCycles(d.cycles),vialOpened:d.vialOpened===true};
+        if(d.extra!==undefined){
+          if(!Array.isArray(d.extra))throw Error();
+          result.extra=d.extra.map(({key,hour,value,at,minutes})=>{
+            if(!["am","pm"].includes(key)||!Number.isInteger(hour)||hour<1||hour>11||
+               !Number.isSafeInteger(value)||value<=0||!Number.isSafeInteger(at)||at<=0||at>Date.now()||
+               !Number.isInteger(minutes)||Math.round(minutes/60)!==hour)throw Error();
+            return {key,hour,value,at,minutes};
+          });
+        }
         if(d.logged){
           result.logged={};
           for(const key of ["am","pm"]){

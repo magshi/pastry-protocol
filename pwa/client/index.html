@@ -17,7 +17,7 @@
 <button type="button" class="secondary" id="syncBtn">Refresh</button><p class="small">Log insulin only after giving it. The sheet records the current time. Nothing is queued offline.</p><p class="small">This browser remembers today’s dashboard for faster reopening. Saved readings are unverified until the sheet refreshes.</p><button type="button" id="clearSaved" class="secondary">Clear saved dashboard</button></dialog><p id="offline" role="status" hidden>Sheet unavailable. Open Settings to refresh.</p>
 <section id="log" hidden><section class="stats"><div>Last glucose<output id="bgStat">…</output></div><div>Last insulin<output id="doseStat">…</output></div></section><div class="status ok" role="status" id="receipt"></div><section id="recovery" hidden>
 <p role="alert">Save unconfirmed</p><p id="pendingList" tabindex="-1"></p>
-<p>The entry may already be on the sheet. Check before logging it again. Refresh only reads the sheet.</p>
+<p>The entry may already be on the sheet. For glucose, check both the year tab and Readings before logging again. Refresh only reads the sheet.</p>
 <span id="checkLink"></span><button type="button" id="checkSave">Refresh</button>
 <button type="button" id="reviewed">I checked the sheet</button>
 </section><div id="sync"><p id="notice" role="status"></p><div id="retryActions" hidden><span id="sheetSlot"></span><button id="retry" type="button">Retry</button></div></div>

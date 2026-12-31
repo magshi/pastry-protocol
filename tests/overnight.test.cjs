@@ -8,7 +8,7 @@ function fixture(){
  const writes=[];
  const values=Array(31).fill('');
  values[16]='1.25';values[17]='7:00 PM';
- const cell={isBlank:()=>!values[23],getDisplayValue:()=>values[23]};
+ const cell={getFormula:()=>"",isBlank:()=>!values[23],getDisplayValue:()=>values[23]};
  const sheet={getSheetId:()=>7,getRange:(r,c)=>{
    assert.deepEqual([r,c],[371,24]);
    return cell;
@@ -26,10 +26,10 @@ function fixture(){
  ctx.shotTime=()=>new Date('2027-01-01T03:00:00Z');
  ctx.signature=(_,payload)=>payload;
  ctx.writeGlucose=(target,col,value)=>{writes.push([target.date,col,value]);return {success:true}};
- const preview=ctx.midCycle({},now,{stage:'preview',value:140},'mock');
+ const preview=ctx.midCycle({getSheetByName:()=>null},now,{stage:'preview',value:140},'mock');
  assert.match(preview.message,/PM plus 6/);
  assert.equal(writes.length,0);
- const commit=(offset=1000,value=140)=>ctx.midCycle({},new Date(+now+offset),{
+ const commit=(offset=1000,value=140)=>ctx.midCycle({getSheetByName:()=>null},new Date(+now+offset),{
   stage:'commit',value,measured_at:preview.measured_at,confirmation:preview.confirmation
  },'mock');
  return {commit,writes,values};
@@ -54,6 +54,6 @@ test('manual entry after preview wins, including identical values',()=>{
  values[23]='140';
  assert.equal(commit().already_recorded,true);
  values[23]='150';
- assert.equal(commit().success,false);
+ assert.throws(()=>commit(),/changed/);
  assert.equal(writes.length,0);
 });

@@ -57,14 +57,14 @@ test('overview falls back for missing readings and keeps incomplete insulin dist
  let calls=0;
  day=()=> '2027-01-01';
  history=()=>{calls++;const values=Array(31).fill('');values[2]='2';values[30]='private text';return [{values,date:day()}]};
- const output=overview({},new Date());
+ const output=overview({getSheetByName:()=>null},new Date());
  ({calls,output})`);
  assert.equal(data.calls,2);
  assert.equal(data.output.success,true);
  assert.equal(data.output.glucose.success,false);
  assert.match(data.output.insulin.message,/incomplete/);
  assert.ok(!JSON.stringify(data).includes('private text'));
- assert.throws(()=>run('history=()=>[];overview({},new Date())'),/annual tab/);
+ assert.throws(()=>run('history=()=>[];overview({getSheetByName:()=>null},new Date())'),/annual tab/);
 });
 test('ignore adjacent-year padding and refuse duplicate dates',()=>{
  const run=context();
@@ -82,13 +82,13 @@ test('care week crosses January 1 and only includes remarks from today',()=>{
   const values=Array(31).fill('');values[30]=i?'older note':'current note';values[28]='123';
   return {date,values};
  });
- careWeek({},new Date())`);
+ careWeek({getSheetByName:()=>null},new Date())`);
  assert.equal(result.days.length,7);
- const twoWeeks=run('careWeek({},new Date(),14)');
+ const twoWeeks=run('careWeek({getSheetByName:()=>null},new Date(),14)');
  assert.equal(twoWeeks.days.length,14);
  assert.equal(twoWeeks.days[13].date,'2026-12-19');
- assert.equal(run('careWeek({},new Date(),30)').days[29].date,'2026-12-03');
- assert.equal(run('careWeek({},new Date(),31)').days.length,7);
+ assert.equal(run('careWeek({getSheetByName:()=>null},new Date(),30)').days[29].date,'2026-12-03');
+ assert.equal(run('careWeek({getSheetByName:()=>null},new Date(),31)').days.length,7);
  assert.equal(result.days[1].date,'2026-12-31');
  assert.equal(result.days[1].cycles.pm.readings[10],'123');
  assert.equal(result.days[2].missing,true);
@@ -123,9 +123,9 @@ test('overview shows a pre-shot time only from a matching note',()=>{
  notes[1]=readingNote(row,2,123,at,'preshot');
  history=()=>[row];
  const now=new Date('2026-12-30T17:00:00Z');
- const first=overview({},now).preshotTimes;
+ const first=overview({getSheetByName:()=>null},now).preshotTimes;
  values[1]='124';
- [first,overview({},now).preshotTimes]`);
+ [first,overview({getSheetByName:()=>null},now).preshotTimes]`);
  assert.deepEqual(Array.from(times),[{am:'7:24 AM'},{}]);
 });
 test('read raw dates only and resolve the sheet timezone once per tab',()=>{
@@ -254,7 +254,7 @@ test('month history projects verified timestamps and multiple vial dates without
   vial.openings=openings;
   return ['2027-01-01','2026-12-31'].map(date=>({date,values:v,notes}));
  };
- careWeek({},new Date('2027-01-01T19:00:00Z'),30)`);
+ careWeek({getSheetByName:()=>null},new Date('2027-01-01T19:00:00Z'),30)`);
  assert.equal(r.days.length,30);
  assert.ok(r.days[0].vialOpened&&r.days[1].vialOpened);
  assert.equal(r.days[1].logged.pm[6],Date.parse('2027-01-01T08:35:00Z'));
