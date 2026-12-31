@@ -13,7 +13,7 @@ async function restore(){
  try{const state=await request("connection_status",undefined,true,{cache:true});config=state.success;deploymentTail=state.deploymentTail||"";scope=state.scope||"";if(!config){invalidate();setStatus($("setupStatus"),"No saved connection for this account.",false)}}
  catch(e){setStatus($("setupStatus"),e.message,false)}
  finally{render();setBusy(false)}
- if(config)refresh()
+ if(config){restoreWarnings();refresh()}
 }
 function element(tag,text,cls){
  const el=document.createElement(tag);

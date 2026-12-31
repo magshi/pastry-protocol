@@ -156,3 +156,8 @@ dialog button,.latest button{min-height:46px}
  .sprig{margin-bottom:8px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+#recovery{border-left:2px solid var(--gold);padding-left:1rem;margin-bottom:1rem}
+#recovery [role=alert]{font-size:1.25rem;color:var(--gold)}
+#pendingList{white-space:pre-line;margin:.4rem 0}
+#recovery button,#recovery a{margin-right:1rem;text-decoration:underline}
