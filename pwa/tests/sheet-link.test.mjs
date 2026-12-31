@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import app from '../worker/index.js';
+import app from '../scripts/test-worker.mjs';
 const id='fake-sheet-for-testing-only';
 async function home(value,headers={'oai-authenticated-user-id':'test'}){
  const response=await app.fetch(new Request('https://example.org/',{headers}),{CARE_SHEET_ID:value});

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import app from '../worker/index.js';
+import app from '../scripts/test-worker.mjs';
 import vm from 'node:vm';
 const origin='https://croissant.example';
 const endpoint='https://script.google.com/macros/s/test-deployment/exec';

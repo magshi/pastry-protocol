@@ -95,12 +95,14 @@ For remarks, generate a fresh UUID as request_id per new note and reuse on retri
 
 ## Source and releases
 
+The private app keeps its HTML, CSS and browser scripts in `pwa/client/`, images in `pwa/assets/` and server code in `pwa/worker/`. The dependency-free build uses an explicit list in `pwa/scripts/bundle.mjs` to assemble the classic browser script and a single Worker module. Edit source files only. The order of the client scripts matters for startup.
+
 Use this repository as the source of truth. GitHub merges do not publish either service. The following workflow is manual.
 
 1. Make changes on a GitHub branch. Run `npm run verify` at the root with Node.js 22 or newer to check for secrets, test both clients and validate the isolated build. Use mocks or a test sheet. Review and merge.
 2. Deploy only Code.gs to Apps Script using the update steps above. Keep the PWA outside the Apps Script upload.
-3. For Sites, copy the reviewed pwa/worker, pwa/scripts, pwa/tests and pwa/package.json into the private Sites checkout. Preserve its tracked .openai/hosting.json and host secrets. For a new checkout use pwa/.openai/hosting.example.json as a template. Configure R2 as BUCKET and a secret CONNECTION_KEY generated once with openssl rand -hex 32.
-4. From the Sites checkout run npm run build and npm run validate. From the clean reviewed GitHub checkout verify each copied directory with diff -ru pwa/worker "$SITE/worker" (repeat for scripts and tests) and cmp pwa/package.json "$SITE/package.json", where SITE is the absolute Sites checkout path. Stop on differences. Publish through Sites with owner-only access.
+3. For Sites, copy the reviewed pwa/worker, pwa/client, pwa/assets, pwa/scripts, pwa/tests and pwa/package.json into the private Sites checkout. Preserve its tracked .openai/hosting.json and host secrets. For a new checkout use pwa/.openai/hosting.example.json as a template. Configure R2 as BUCKET and a secret CONNECTION_KEY generated once with openssl rand -hex 32.
+4. From the Sites checkout run npm run build and npm run validate. From the clean reviewed GitHub checkout verify each copied directory with diff -ru pwa/worker "$SITE/worker" (repeat for client, assets, scripts and tests) and cmp pwa/package.json "$SITE/package.json", where SITE is the absolute Sites checkout path. Stop on differences. Publish through Sites with owner-only access.
 5. Record the GitHub SHA and corresponding Sites version or Apps Script deployment version in the release notes. Verify read-only commands. Bring any emergency production edits back through a PR before the next release.
 
 ## Local Apps Script deployment with clasp (optional)
