@@ -46,3 +46,14 @@ test('a hung response body cannot keep Settings checking or repaint after timeou
  assert.match(el.setupStatus.textContent,/timed out/);
  assert.deepEqual(calls,['today']);
 });
+
+test('timings show a bounded breakdown without echoing arbitrary headers or record values',()=>{
+ const panel={children:[],prepend(el){this.children=[el,...this.children.filter(x=>x!==el)]}};
+ const c=vm.createContext({document:{getElementById:()=>panel,createElement:()=>({dataset:{}})}});
+ vm.runInContext(clientSource('api'),c);
+ c.reportTiming('today',null,3500,'connection;dur=50, google;dur=2900, redirect;dur=100, body;dur=10, private;dur=1','');
+ assert.equal(panel.children[0].textContent,'Dashboard · 3.50 s · setup 0.05 s · Google 3.01 s');
+ c.reportTiming('today',null,12000,'','timeout');
+ assert.equal(panel.children.length,1);
+ assert.equal(panel.children[0].textContent,'Dashboard · 12.00 s · timeout');
+});
