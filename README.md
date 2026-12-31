@@ -152,3 +152,9 @@ Expand **Today’s entries** for readings, insulin and remarks in Pacific time. 
 ### Appearance
 
 The portrait and palette follow Pacific time. Morning starts at 6 AM, afternoon at noon, evening at 5 PM and overnight at 10 PM. Changes wait for open dialogs to close. The theme conveys no information about whether a shot was given.
+
+### Vet visit report
+
+Open **Glucose history**, choose 7, 14 or 30 days and tap **Vet report**. The private app requests a fresh read with `care_week` and `report: true`. Deploy the current Code.gs to enable this option. Ordinary history reads still return only today’s remarks. The report groups sheet dates into sections of up to seven days. Each chart uses its own scale and shows tests in cycle order, with exact values in the table. An overnight test stays with its PM cycle.
+
+Review each section and uncheck **Include sheet remarks** to omit free text throughout the report. Vial openings and recorded dose changes remain visible. Use **Print / Save PDF** to open the system print dialog. Saved or shared copies can include private information. The app does not send the report to anyone or keep it in the saved dashboard.

@@ -94,6 +94,10 @@ test('care week crosses January 1 and only includes remarks from today',()=>{
  assert.equal(result.days[2].missing,true);
  assert.equal(result.remarks,'current note');
  assert.ok(!JSON.stringify(result).includes('older note'));
+ const report=run('careWeek({getSheetByName:()=>null},new Date(),7,true)');
+ assert.equal(report.report,true);
+ assert.equal(report.days[1].remarks,'older note');
+ assert.equal(report.days[2].remarks,undefined);
 });
 test('a request crossing sheet midnight releases the lock without accessing a row',()=>{
  const run=context({PWA_TOKEN:'test',SPREADSHEET_ID:'mock'});

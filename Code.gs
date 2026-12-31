@@ -35,7 +35,7 @@ function admit(props, client, now) {
   return true;
 }
 // Keep day labels tied to sheet rows. Overnight readings stay with their PM cycle.
-function careWeek(ss, now, daysRequested) {
+function careWeek(ss, now, daysRequested, report = false) {
   const today = day(now);
   const count = [14,30].includes(daysRequested) ? daysRequested : 7;
   const vial = {openings:[]};
@@ -61,10 +61,10 @@ function careWeek(ss, now, daysRequested) {
         return at ? at.getTime() : null;
       });
     }
-    days.push({date,cycles,logged,extra:row.extra||[],vialOpened:vial.openings.includes(date)});
+    days.push({date,...(report ? {remarks:row.values[30] || ""} : {}),cycles,logged,extra:row.extra||[],vialOpened:vial.openings.includes(date)});
   }
   const remarks = rows.find(r=>r.date===today)?.values[30] || '';
-  return reply(true,'Recent sheet entries.',{date:today,days,remarks});
+  return reply(true,'Recent sheet entries.',{date:today,days,remarks,...(report ? {report:true} : {})});
 }
 function cycleValues(row) {
   const cycles = {};
@@ -128,7 +128,7 @@ function handleRequest(e, audit) {
     // Compare after obtaining the lock. Siri and older Workers omit this field.
     if (p.expected_date !== undefined && p.expected_date !== today)
       return reply(false,'The sheet date changed. Nothing saved. Review the date before logging.');
-    if (action === 'care_week' && client === 'pwa') return careWeek(ss, now, p.days);
+    if (action === 'care_week' && client === 'pwa') return careWeek(ss, now, p.days, p.report === true);
     if (action === 'last_insulin') return lastInsulin(ss, now);
     if (action === 'last_glucose') return lastGlucose(ss, now);
     if (action === 'mid_cycle') return midCycle(ss, now, p, secret);

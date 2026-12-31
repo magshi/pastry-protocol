@@ -50,6 +50,7 @@ async function handleLog(request,env,measure){
   }else if(writes.has(p.action)&&(!Number.isFinite(p.value)||p.value<=0||((p.action.endsWith("preshot")||p.action==="mid_cycle")&&!Number.isSafeInteger(p.value))))return err("Invalid reading or dose.");
   const payload={token:p.token,action:p.action,...(writes.has(p.action)?{value:p.action==="remarks"?p.value.trim():p.value}:{})};
   if(p.action==="today")payload.summary=true;
+  if(p.action==="care_week"&&p.report===true)payload.report=true;
   if(p.action==="care_week"&&[14,30].includes(p.days))payload.days=p.days;
   if(writes.has(p.action)&&p.action!=="mid_cycle"){
     if(typeof p.expected_date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(p.expected_date))
@@ -103,12 +104,18 @@ async function handleLog(request,env,measure){
       if(!Array.isArray(r.days)||![7,14,30].includes(r.days.length)||r.days.length>(payload.days||7)||typeof r.remarks!=="string"||r.remarks.length>50000||
          !/^\d{4}-\d{2}-\d{2}$/.test(r.date))return err("Incomplete week.",502);
       result.date=r.date;
+      const report=payload.report===true&&r.report===true;
+      if(report)result.report=true;
       const localDate=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"});
       result.days=r.days.map((d,n)=>{
         const date=new Date(Date.parse(r.date+"T12:00:00Z")-n*86400000).toISOString().slice(0,10);
         if(d.date!==date)throw Error();
         if(d.missing===true)return {date,missing:true};
         const result={date,cycles:projectCycles(d.cycles),vialOpened:d.vialOpened===true};
+        if(report){
+          if(typeof d.remarks!=="string"||d.remarks.length>50000)throw Error();
+          result.remarks=d.remarks;
+        }
         if(d.extra!==undefined){
           if(!Array.isArray(d.extra))throw Error();
           const seen=new Set();
