@@ -8,7 +8,7 @@ function fixture(){
  const writes=[];
  const values=Array(31).fill('');
  values[16]='1.25';values[17]='7:00 PM';
- const cell={getFormula:()=>"",isBlank:()=>!values[23],getDisplayValue:()=>values[23]};
+ const cell={isPartOfMerge:()=>false,getFormula:()=>"",isBlank:()=>!values[23],getDisplayValue:()=>values[23]};
  const sheet={getSheetId:()=>7,getRange:(r,c)=>{
    assert.deepEqual([r,c],[371,24]);
    return cell;

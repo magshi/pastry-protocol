@@ -147,9 +147,13 @@ function handleRequest(e, audit) {
       // Log ONLY after administration, or after deciding to skip.
       const skip = action.endsWith('_skip');
       const dose = skip ? 'SKIP' : positive(p.value, 'Insulin dose');
-      const pair = row.sheet.getRange(row.number, c.dose, 1, 2);
+      const pair = row.sheet.getRange(row.number, physicalColumn(row,c.dose), 1, row.compact?1:2);
+      checkDestination(pair);
+      const priorNote=row.compact ? pair.getNote() : '';
       if (!pair.isBlank()) {
-        const [oldDose, oldTime] = pair.getDisplayValues()[0];
+        const [oldDose, oldTime] = row.compact
+          ? [String(pair.getValue()),doseClock(priorNote,today,cycle,pair.getValue())]
+          : pair.getDisplayValues()[0];
         const same = skip ? /^skip$/i.test(oldDose.trim()) && !oldTime.trim() :
           oldDose.trim() !== '' && Number(oldDose) === dose &&
           !!shotTime(today,oldTime) && shotTime(today,oldTime)<=now && oldTime.trim().toUpperCase().endsWith(label);
@@ -158,12 +162,33 @@ function handleRequest(e, audit) {
       }
       const clock = Utilities.formatDate(now, timezone(), 'h:mm a');
       if (!skip && !clock.endsWith(label)) fail(`It is ${clock}. The ${label} shortcut does not match the current half of the day. Log manually if this is an unusual schedule.`);
+      if (row.compact) {
+        if(doseClock(priorNote,today,cycle,''))fail('Check the existing shot note before recording insulin.');
+        const note=[priorNote,SHOT_PREFIX+today+' '+label+' '+dose+' U at '+clock].filter(Boolean).join('\n');
+        checkDestination(pair);
+        if(!pair.isBlank()||pair.getNote()!==priorNote)fail('Insulin cell changed. Check the sheet.');
+        pair.setValue(dose);
+        if(!skip){
+          if(pair.getNote()!==priorNote)fail('Shot note changed. Check the Units cell before retrying.');
+          pair.setNote(note);
+        }
+        SpreadsheetApp.flush();
+        if(pair.getValue()!==dose || (!skip && doseClock(pair.getNote(),today,cycle,dose)!==clock))
+          fail('Insulin save unconfirmed. Check the Units cell and note before retrying.');
+        return reply(true,skip ? `${cycleName(cycle)} insulin marked as skipped today.` :
+          `Recorded ${dose} units for ${cycleName(cycle).toLowerCase()} insulin at ${clock} today.`);
+      }
+      checkDestination(pair);
+      if(!pair.isBlank())fail('Insulin cells changed. Check the sheet.');
       if (skip) {
         pair.setValues([['SKIP', '']]);
       } else {
         const minutes = Number(Utilities.formatDate(now, timezone(), 'H')) * 60 + Number(Utilities.formatDate(now, timezone(), 'm'));
-        row.sheet.getRange(row.number, c.time).setNumberFormat('h:mm AM/PM');
-        pair.setValues([[dose, minutes / 1440]]);
+        // Preserve the template's formatting. Time-formatted cells retain
+        // numeric sheet times. General cells get the explicit AM/PM label.
+        const format=row.sheet.getRange(row.number,c.time).getNumberFormat();
+        const numeric=/h+:mm(?::ss)?\s*am\/pm/i.test(format);
+        pair.setValues([[dose, numeric ? minutes / 1440 : "'"+clock]]);
       }
       SpreadsheetApp.flush();
       const saved = pair.getDisplayValues()[0];
@@ -221,15 +246,30 @@ function glucose(v) {
   if (!Number.isSafeInteger(n)) fail('Glucose must be a whole number in milligrams per deciliter.');
   return n;
 }
-function yearSheet(ss, year, required = true) {
+// Read both FDSG templates into the original 31 logical slots. No structural
+// edits to annual sheets. Map logical slots back only at the sheet boundary.
+const HOURS=Array.from({length:11},(_,i)=>'+'+(i+1));
+const FULL_HEADER=['date','amps','units','time',...HOURS,'pmps','units','time',...HOURS,'weight(lbs)','remarks'];
+const COMPACT_HEADER=['date','amps','units',...HOURS,'pmps','units',...HOURS,'remarks'];
+// One-based column numbers. Zero placeholders denote the absent Time
+// and Weight cells, which must never be used as write destinations.
+const COMPACT_COLUMNS=[1,2,3,0,...HOURS.map((_,i)=>4+i),15,16,0,...HOURS.map((_,i)=>17+i),0,28];
+function physicalColumn(row,col) {
+  const target=row.compact ? COMPACT_COLUMNS[col-1] : col;
+  if (!target) fail('Missing sheet column. Check the layout.');
+  return target;
+}
+function yearSheet(ss, year, required = true, layout = {}) {
   const sheet = ss.getSheetByName(String(year));
   if (!sheet) {
     if (required) fail(`No tab named ${year}. Create the annual tab before logging.`);
     return null;
   }
-  const h = sheet.getRange(HEADER, 1, 1, 31).getDisplayValues()[0].map(v => v.toLowerCase().replace(/\s/g, ''));
-  const expected = ['date','amps','units','time', ...Array.from({length:11}, (_,i)=>'+'+(i+1)), 'pmps','units','time', ...Array.from({length:11}, (_,i)=>'+'+(i+1)), 'weight(lbs)','remarks'];
-  if (expected.some((v,i)=>h[i] !== v)) fail(`The ${year} tab layout does not match the expected glucose log.`);
+  const width=Math.min(sheet.getMaxColumns(),31);
+  const h=sheet.getRange(HEADER,1,1,width).getDisplayValues()[0].map(v=>v.toLowerCase().replace(/\s/g,''));
+  const matches=expected=>expected.every((v,i)=>h[i]===v);
+  layout.compact=matches(COMPACT_HEADER);
+  if (!layout.compact && !matches(FULL_HEADER)) fail(`The ${year} tab layout does not match the expected glucose log.`);
   return sheet;
 }
 function cellDay(raw, display, sheetZone) {
@@ -277,7 +317,9 @@ function previousVial(ss,year,today) {
   }
 }
 function rowsForYear(ss, year, required = true, includeNotes = false, window = null, vial = null) {
-  const sheet = yearSheet(ss, year, required);
+  const layout={};
+  const sheet = yearSheet(ss, year, required, layout);
+  const width=layout.compact?28:31;
   if (!sheet) return [];
   const count = sheet.getLastRow() - FIRST + 1;
   if (count <= 0) return [];
@@ -288,7 +330,7 @@ function rowsForYear(ss, year, required = true, includeNotes = false, window = n
   const labels = window && raw.some(r=>r[0] && !(r[0] instanceof Date)) ? dates.getDisplayValues() : null;
   if (vial && vial.openings) vialStart(raw,labels,sheetZone,window.to,vial.openings);
   else if (vial && vial.opened==='') vial.opened=vialStart(raw,labels,sheetZone,window.to);
-  const full = window ? null : sheet.getRange(FIRST,1,count,31);
+  const full = window ? null : sheet.getRange(FIRST,1,count,width);
   const shown = full ? full.getDisplayValues() : null;
   const seen = new Set(), rows = [];
   raw.forEach(([value],i)=>{
@@ -300,13 +342,39 @@ function rowsForYear(ss, year, required = true, includeNotes = false, window = n
   });
   if (!rows.length) return [];
   const first = full ? FIRST : rows[0].number;
-  const range = full || sheet.getRange(first,1,rows[rows.length-1].number-first+1,31);
+  const range = full || sheet.getRange(first,1,rows[rows.length-1].number-first+1,width);
   const values = shown || range.getDisplayValues();
-  const notes = includeNotes ? range.getNotes() : null;
+  const notes = includeNotes || layout.compact ? range.getNotes() : null;
+  const rawCompact=layout.compact ? range.getValues() : null;
   return rows.map(row=>{
     const i = row.number-first;
+    if (layout.compact) {
+      const expand=cells=>COMPACT_COLUMNS.map(col=>col ? cells[col-1] : '');
+      const v=expand(values[i]),n=expand(notes[i]);
+      for(const [key,c] of Object.entries(CYCLES)){
+        const dose=rawCompact[i][COMPACT_COLUMNS[c.dose-1]-1];
+        if(typeof dose==='number')v[c.dose-1]=String(dose);
+        v[c.time-1]=doseClock(n[c.dose-1],row.date,key,v[c.dose-1]);
+      }
+      return {...row,compact:true,values:v,notes:includeNotes?n:null};
+    }
     return {...row,values:values[i],notes:notes ? notes[i] : null};
   });
+}
+// Keep the numeric dose in Units. The associated note contains only a
+// human-readable local time and the fields needed to reject stale notes.
+const SHOT_PREFIX='Pastry Protocol shot: ';
+function doseClock(note,date,key,dose) {
+  const entries=String(note||'').split('\n').filter(x=>x.startsWith(SHOT_PREFIX));
+  if(!entries.length)return '';
+  const match=entries[0].slice(SHOT_PREFIX.length).match(/^(\d{4}-\d{2}-\d{2}) (AM|PM) (\S+) U at ((?:[1-9]|1[0-2]):[0-5]\d (AM|PM))$/);
+  if(entries.length!==1||!match||match[1]!==date||match[2]!==key.toUpperCase()||
+     match[5]!==match[2]||!(Number(dose)>0)||match[3]!==String(Number(dose)))return 'Check dose note';
+  return match[4];
+}
+function checkDestination(range) {
+  if(range.isPartOfMerge() || range.getFormulas()[0].some(Boolean))
+    fail('Not saved. The destination is merged or contains a formula. Check the sheet.');
 }
 function findRow(ss, date) {
   const row = rowsForYear(ss, date.slice(0,4)).find(r=>r.date===date);
@@ -345,7 +413,7 @@ function dashboardHistory(ss,now,vial) {
 // Preserve existing notes. Metadata binds a timestamp to the date, column and
 // value so an obviously changed or moved entry does not reuse the old timestamp.
 function readingNote(row, col, value, measured, kind) {
-  return `Siri Logger v2: ${JSON.stringify({date:row.date,col,value,at:measured.toISOString(),kind})}`;
+  return `Siri Logger v2: ${JSON.stringify({date:row.date,col:physicalColumn(row,col),value,at:measured.toISOString(),kind})}`;
 }
 // Annual cells remain authoritative for first readings. Only Additional
 // rows supplement them. Never put a token or a confirmation in the sheet.
@@ -397,17 +465,21 @@ function withReadings(ss,rows,now) {
   return rows;
 }
 function writeGlucose(row,col,value,label,measured,kind,ss,cycle,hour=0,minutes='',detail='',log=null) {
-  const cell = row.sheet.getRange(row.number, col);
+  const cell = row.sheet.getRange(row.number, physicalColumn(row,col));
+  checkDestination(cell);
   if (!cell.isBlank()) {
     const old = cell.getDisplayValue();
     const same = old.trim() !== '' && Number(old) === value;
     return reply(false, `${same ? 'Already recorded' : 'Not saved'}: ${label} contains ${old || 'a formula'}. No new reading was saved.`, {already_recorded:same});
   }
   const target=log || readingLog(ss,true);
+  checkDestination(cell);
   if (!cell.isBlank()) return reply(false,'Not saved. The glucose cell changed. Check the sheet.');
   const humanNote = detail || `Siri logged: ${Utilities.formatDate(measured,timezone(),'yyyy-MM-dd h:mm a')} local time (logging time, not independently verified measurement time).`;
-  const note = [cell.getNote(), humanNote, readingNote(row,col,value,measured,kind)].filter(Boolean).join('\n');
+  const prior=cell.getNote();
+  const note = [prior, humanNote, readingNote(row,col,value,measured,kind)].filter(Boolean).join('\n');
   cell.setValue(value);
+  if(cell.getNote()!==prior)fail('Reading note changed. Check the annual cell before retrying.');
   cell.setNote(note);
   SpreadsheetApp.flush();
   // The tabs cannot be committed atomically. Never retry an ambiguous append.
@@ -425,7 +497,7 @@ function noteTime(row, col, value, now, kind, shot, cycle) {
   try {
     const m = JSON.parse(records[records.length-1].slice('Siri Logger v2: '.length));
     const at = new Date(m.at);
-    if (m.date !== row.date || m.col !== col || m.value !== Number(value) || m.kind !== kind ||
+    if (m.date !== row.date || m.col !== physicalColumn(row,col) || m.value !== Number(value) || m.kind !== kind ||
         !Number.isFinite(at.getTime()) || at > now) return null;
     if (kind === 'preshot') {
       // Backfilled pre-shots may be logged much later than measured. Do not
@@ -596,7 +668,8 @@ function midCycle(ss, now, p, secret) {
   const h=Math.floor(t.minutes/60), m=t.minutes%60;
   const elapsed=[h?`${h} ${h===1?'hour':'hours'}`:'',m?`${m} ${m===1?'minute':'minutes'}`:''].filter(Boolean).join(' and ') || 'less than a minute';
   const stamp=measured.toISOString();
-  const cell=t.row.sheet.getRange(t.row.number,t.col);
+  const cell=t.row.sheet.getRange(t.row.number,physicalColumn(t.row,t.col));
+  if(cell.isPartOfMerge())fail('Check the merged reading cell. Nothing saved.');
   const occupied=!cell.isBlank();
   const old=occupied?cell.getDisplayValue().trim():'';
   if (occupied && (cell.getFormula() || !/^\d+$/.test(old) || !Number.isSafeInteger(+old) || +old<1))
@@ -606,7 +679,7 @@ function midCycle(ss, now, p, secret) {
   const existing=log ? log.rows.filter(r=>r[2]===cycle && r[3]===t.hour) : [];
   if (existing.some(r=>r[6]===measured.getTime()))
     return reply(false,'Already recorded. Check Readings. No new reading was saved.',{already_recorded:true});
-  const payload=JSON.stringify([stamp,value,t.row.sheet.getSheetId(),t.row.number,t.col,t.shot.dose,t.shot.clock,old,existing.length]);
+  const payload=JSON.stringify([stamp,value,t.row.sheet.getSheetId(),t.row.number,physicalColumn(t.row,t.col),t.shot.dose,t.shot.clock,old,existing.length]);
   const sig=signature(secret, payload);
   if (commit && p.confirmation!==sig) {
     if (occupied && +old===value) return reply(false,'Already recorded in this cell. Check both tabs. No new reading saved.',{already_recorded:true});
@@ -643,9 +716,11 @@ function appendRemark(row, value, now, requestId) {
   const props=PropertiesService.getScriptProperties();
   const recent=JSON.parse(props.getProperty('REMARK_IDS')||'[]');
   if (requestId && recent.includes(requestId)) return reply(false,'This request was already processed. Check the sheet.',{already_recorded:true});
-  const cell = row.sheet.getRange(row.number, 31);
+  const cell = row.sheet.getRange(row.number, physicalColumn(row,31));
+  if(cell.isPartOfMerge())fail('Check the merged remarks cell. Nothing saved.');
   if (cell.getFormula()) fail('The remarks cell contains a formula. Add your remark manually.');
-  const existing = String(cell.getValue());
+  const existing = cell.getValue();
+  if(typeof existing!=='string')fail('Check the non-text remarks cell. Nothing saved.');
   const line = Utilities.formatDate(now, timezone(), 'h:mm a') + ': ' + text;
   // The time prefix prevents dictated text from becoming a formula. Protect
   // existing literal text starting with '=' when rewriting the combined cell.
@@ -653,6 +728,7 @@ function appendRemark(row, value, now, requestId) {
   if (combined.length > 50000) fail('The remarks cell is full. Add your remark manually.');
   // Reserve before writing. A timeout must never trigger a blind second append.
   if (requestId) props.setProperty('REMARK_IDS',JSON.stringify([...recent.slice(-49),requestId]));
+  if(cell.getFormula()||cell.getValue()!==existing)fail('Remarks changed. Check the sheet before adding a note.');
   cell.setValue(combined.startsWith('=') ? "'" + combined : combined);
   SpreadsheetApp.flush();
   if (String(cell.getValue()) !== combined) fail('Could not verify the saved remark. Check the spreadsheet before retrying.');

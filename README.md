@@ -8,7 +8,16 @@ Use Siri or the private iPhone web app to log Croissant’s care. Both clients u
 
 ## Supported spreadsheet
 
-Name each annual tab by year (for example, `2026`). Use row 6 for headers and start dates in row 7. Columns A–AE follow this order — Date, AMPS, Units, Time, +1 through +11, PMPS, Units, Time, +1 through +11, Weight (lbs), Remarks. Glucose is in mg/dL. Each date needs an existing row. Use the US-style AM/PM time format.
+Use the existing FDSG annual tabs named by year. Headers are on row 6 and dates start on row 7. Each day needs an existing date row in A. The script recognizes each layout by its headers, including across New Year. Leave the template columns, formulas and formatting in place.
+
+| Layout | AM pre / units | AM +1–11 | PM pre / units | PM +1–11 | Shot times | Weight | Remarks |
+|---|---|---|---|---|---|---|---|
+| Full (2026) | B / C | E–O | P / Q | S–AC | D and R | AD | AE |
+| Compact (2027) | B / C | D–N | O / P | Q–AA | Notes on C and P | None | AB |
+
+Glucose is in mg/dL. Full tabs use US-style AM/PM times. On compact tabs the app and Siri append a time to the existing Units cell note when recording a shot. Hover over the cell in Google Sheets to see it. The note is visible to spreadsheet viewers. Preserve that line when editing notes. A manual dose without a matching time cannot anchor automatic mid-cycle logging. A changed or moved note may invalidate the time. Clearing and reentering the very same dose may leave a matching old note, so check it after manual edits.
+
+Dose and note writes are separate. After an error, check both the Units cell and its note before retrying. The script lock cannot stop someone editing the sheet at the same moment. Unrecognized layouts, merged targets and formula destinations require review. Do not change FDSG headers to work around a failed check.
 
 ## Install
 
@@ -66,7 +75,7 @@ For insulin, save the numeric input as a Dose variable, ask for verbal confirmat
 
 ### Add Remark
 
-Create a shortcut named `Add Remark` (or `Croissant Remark`). Ask for Input with type Text and prompt `What would you like to record?`. Use Get Contents of URL with POST and JSON fields `token`, `action` = `remarks`, and `value` = the dictated text. Extract `message` and speak it as in the other shortcuts. Optionally confirm the dictated text before sending. Existing remarks are preserved; each new remark is appended on a new line with the current local time. Remarks go in column AE of today's row. Blank remarks, remarks over 2,000 characters, formula cells and missing date rows are rejected. If a request times out, check the sheet before retrying to avoid duplicate remarks.
+Create a shortcut named `Add Remark` (or `Croissant Remark`). Ask for Input with type Text and prompt `What would you like to record?`. Use Get Contents of URL with POST and JSON fields `token`, `action` = `remarks`, and `value` = the dictated text. Extract `message` and speak it as in the other shortcuts. Optionally confirm the dictated text before sending. Existing remarks are preserved; each new remark is appended on a new line with the current local time. Remarks go in column AE on full tabs and AB on compact tabs. Blank remarks, remarks over 2,000 characters, formula cells and missing date rows are rejected. If a request times out, check the sheet before retrying to avoid duplicate remarks.
 
 ### Mid Cycle
 
