@@ -13,9 +13,7 @@ function clockMinutes(text){
 function clockLabel(t){
  return (Math.floor(t/60)%12||12)+":"+String(t%60).padStart(2,"0")+(t<720?" AM":" PM");
 }
-function timelineRows(data,history,now=Date.now()){
- const rows=[],day=data.date;
- const add=(at,label,value,estimated=false)=>rows.push({at,label,value,estimated});
+function journalClock(now){
  const zone=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hourCycle:"h23",
    year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
  function pacific(ms){
@@ -31,6 +29,12 @@ function timelineRows(data,history,now=Date.now()){
   });
   return possible.length===1&&possible[0]<=now?possible[0]:null;
  }
+ return {pacific,shotInstant};
+}
+function timelineRows(data,history,now=Date.now()){
+ const rows=[],day=data.date;
+ const add=(at,label,value,estimated=false)=>rows.push({at,label,value,estimated});
+ const {pacific,shotInstant}=journalClock(now);
  const latest=data.glucose?.success && /^Last glucose reading was (\d+) at (AM|PM) plus (\d+), logged at (\d{1,2})(?::(\d\d))? (AM|PM) today\./.exec(data.glucose.message);
  function cycle(c,key,date){
   const current=date===day,am=key==="am",name=am?"Morning":"Evening";

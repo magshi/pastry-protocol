@@ -50,7 +50,7 @@ async function handleLog(request,env,measure){
   }else if(writes.has(p.action)&&(!Number.isFinite(p.value)||p.value<=0||((p.action.endsWith("preshot")||p.action==="mid_cycle")&&!Number.isInteger(p.value))))return err("Invalid reading or dose.");
   const payload={token:p.token,action:p.action,...(writes.has(p.action)?{value:p.action==="remarks"?p.value.trim():p.value}:{})};
   if(p.action==="today")payload.summary=true;
-  if(p.action==="care_week"&&p.days===14)payload.days=14;
+  if(p.action==="care_week"&&[14,30].includes(p.days))payload.days=p.days;
   if(writes.has(p.action)&&p.action!=="mid_cycle"){
     if(typeof p.expected_date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(p.expected_date))
       return err("Reload the app to verify the date.",409);
@@ -100,13 +100,23 @@ async function handleLog(request,env,measure){
       }
     }
     if(p.action==="care_week"&&r.success){
-      if(!Array.isArray(r.days)||(r.days.length!==7&&!(payload.days===14&&r.days.length===14))||typeof r.remarks!=="string"||r.remarks.length>50000||
+      if(!Array.isArray(r.days)||![7,14,30].includes(r.days.length)||r.days.length>(payload.days||7)||typeof r.remarks!=="string"||r.remarks.length>50000||
          !/^\d{4}-\d{2}-\d{2}$/.test(r.date))return err("Incomplete week.",502);
       result.date=r.date;
       result.days=r.days.map((d,n)=>{
         const date=new Date(Date.parse(r.date+"T12:00:00Z")-n*86400000).toISOString().slice(0,10);
         if(d.date!==date)throw Error();
-        return d.missing===true?{date,missing:true}:{date,cycles:projectCycles(d.cycles)};
+        if(d.missing===true)return {date,missing:true};
+        const result={date,cycles:projectCycles(d.cycles),vialOpened:d.vialOpened===true};
+        if(d.logged){
+          result.logged={};
+          for(const key of ["am","pm"]){
+            const times=d.logged[key];
+            if(!Array.isArray(times)||times.length!==12)continue;
+            result.logged[key]=times.map(t=>Number.isSafeInteger(t)&&t>0&&t<=Date.now()?t:null);
+          }
+        }
+        return result;
       });
       result.remarks=r.remarks;
     }

@@ -37,17 +37,31 @@ function admit(props, client, now) {
 // Keep day labels tied to sheet rows. Overnight readings stay with their PM cycle.
 function careWeek(ss, now, daysRequested) {
   const today = day(now);
-  const rows = history(ss,now,false,daysRequested===14?14:7);
+  const count = [14,30].includes(daysRequested) ? daysRequested : 7;
+  const vial = {openings:[]};
+  const rows = history(ss,now,true,count,vial);
   const days = [];
   let date = today;
-  for (let n=0;n<(daysRequested===14?14:7);n++,date=previousDay(date)) {
+  for (let n=0;n<count;n++,date=previousDay(date)) {
     const row = rows.find(r=>r.date===date);
     if (!row) {
       days.push({date,missing:true});
       continue;
     }
     const cycles = cycleValues(row);
-    days.push({date,cycles});
+    // Return only verified logging instants. Never send raw cell notes.
+    const logged = {};
+    for (const [key,c] of Object.entries(CYCLES)) {
+      const values = [cycles[key].glucose,...cycles[key].readings];
+      if (!values.some(Boolean)) continue;
+      const shot = cycles[key].time ? shotTime(date,cycles[key].time) : null;
+      logged[key] = values.map((v,h)=>{
+        if (!v) return null;
+        const at = noteTime(row,h ? c.time+h : c.bg,v,now,h ? 'mid_cycle' : 'preshot',shot,key);
+        return at ? at.getTime() : null;
+      });
+    }
+    days.push({date,cycles,logged,vialOpened:vial.openings.includes(date)});
   }
   const remarks = rows.find(r=>r.date===today)?.values[30] || '';
   return reply(true,'Recent sheet entries.',{date:today,days,remarks});
@@ -239,13 +253,14 @@ function cellDay(raw, display, sheetZone) {
 }
 // The annual template puts a banner in B and the opening date in A on
 // the next physical row. Remarks and calculated dates are not markers.
-function vialStart(raw,labels,zone,today) {
+function vialStart(raw,labels,zone,today,openings) {
   let latest='';
   for(let i=0;i<raw.length;i++){
     if (!/^new\s+lantus\s+vial\s+opened[.!]*$/i.test(String(raw[i][1]||'').trim())) continue;
-    if (!raw[i+1]) return null;
+    if (!raw[i+1]) { if(openings)continue; return null; }
     const date=cellDay(raw[i+1][0],labels ? labels[i+1][0] : raw[i+1][0],zone);
-    if (!date) return null;
+    if (!date) { if(openings)continue; return null; }
+    if (openings && date<=today) openings.push(date);
     if (date<=today && date>latest) latest=date;
   }
   return latest;
@@ -271,7 +286,8 @@ function rowsForYear(ss, year, required = true, includeNotes = false, window = n
   const raw = dates.getValues();
   const sheetZone = raw.some(r=>r[0] instanceof Date) ? ss.getSpreadsheetTimeZone() : null;
   const labels = window && raw.some(r=>r[0] && !(r[0] instanceof Date)) ? dates.getDisplayValues() : null;
-  if (vial && vial.opened==='') vial.opened=vialStart(raw,labels,sheetZone,window.to);
+  if (vial && vial.openings) vialStart(raw,labels,sheetZone,window.to,vial.openings);
+  else if (vial && vial.opened==='') vial.opened=vialStart(raw,labels,sheetZone,window.to);
   const full = window ? null : sheet.getRange(FIRST,1,count,31);
   const shown = full ? full.getDisplayValues() : null;
   const seen = new Set(), rows = [];

@@ -87,7 +87,8 @@ test('care week crosses January 1 and only includes remarks from today',()=>{
  const twoWeeks=run('careWeek({},new Date(),14)');
  assert.equal(twoWeeks.days.length,14);
  assert.equal(twoWeeks.days[13].date,'2026-12-19');
- assert.equal(run('careWeek({},new Date(),30)').days.length,7);
+ assert.equal(run('careWeek({},new Date(),30)').days[29].date,'2026-12-03');
+ assert.equal(run('careWeek({},new Date(),31)').days.length,7);
  assert.equal(result.days[1].date,'2026-12-31');
  assert.equal(result.days[1].cycles.pm.readings[10],'123');
  assert.equal(result.days[2].missing,true);
@@ -236,4 +237,27 @@ test('dashboard reuses the date scan for vial markers, with older year fallback'
  assert.equal(run('readVial()'),'2026-12-20');
  assert.equal(run('widths.join()'),'2,31');
  assert.equal(run("dates[0][1]='';readVial()"),'2025-12-30');
+});
+
+test('month history projects verified timestamps and multiple vial dates without private notes',()=>{
+ const run=context();
+ const r=run(`
+ day=()=> '2027-01-01';
+ const v=Array(31).fill(''),notes=Array(31).fill('');
+ v[23]='178';
+ notes[23]='secret\\nSiri Logger v2: '+JSON.stringify({at:'2027-01-01T08:35:00Z',date:'2026-12-31',col:24,value:178,kind:'mid_cycle'});
+ const openings=[];
+ cellDay=d=>d;
+ vialStart([['','NEW LANTUS VIAL OPENED'],['2026-12-31'],['','new lantus vial opened'],['2027-01-01']],null,'UTC','2027-01-01',openings);
+ history=(_,now,includeNotes,count,vial)=>{
+  if(!includeNotes||count!==30)throw Error('window');
+  vial.openings=openings;
+  return ['2027-01-01','2026-12-31'].map(date=>({date,values:v,notes}));
+ };
+ careWeek({},new Date('2027-01-01T19:00:00Z'),30)`);
+ assert.equal(r.days.length,30);
+ assert.ok(r.days[0].vialOpened&&r.days[1].vialOpened);
+ assert.equal(r.days[1].logged.pm[6],Date.parse('2027-01-01T08:35:00Z'));
+ assert.equal(r.days[0].logged.pm[6],null);
+ assert.ok(!JSON.stringify(r).includes('secret'));
 });
