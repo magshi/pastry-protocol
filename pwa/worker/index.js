@@ -27,6 +27,7 @@ export default {
       return request.method === "POST" ? proxy(request,env) : err("Method not allowed.",405);
     }
     if (!["GET","HEAD"].includes(request.method)) return err("Method not allowed.",405);
+    if(path==="/version.json")return json({build});
     const image = path === "/croissant-face-v2.png" ? "/croissant.png" : path.replace(/^\/croissant-(?:home|twilight)-(192|512)\.png$/, "/portrait-$1.png");
     if (Object.hasOwn(images,image)) {
       const [bytes, type] = images[image];

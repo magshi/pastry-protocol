@@ -13,7 +13,17 @@ $("clearSaved").onclick=()=>{invalidate();$("setupStatus").textContent="Saved da
 $("done").onclick=()=>$("setup").close();
 $("syncBtn").addEventListener("click",()=>config?refresh():restore());
 $("refresh").addEventListener("click",refresh);
-document.addEventListener("visibilitychange",visibilityChanged);
+$("buildStatus").textContent="Build "+appBuild.slice(0,8);
+$("updateBtn").onclick=()=>checkBuild(true);
+$("updateNotice").onclick=()=>$("setup").showModal();
+document.addEventListener("visibilitychange",()=>{
+ visibilityChanged();
+ if(!document.hidden)checkBuild();
+});
+window.addEventListener("pageshow",event=>{if(event.persisted)checkBuild()});
+window.addEventListener("online",()=>checkBuild());
+setInterval(()=>{if(!document.hidden)checkBuild()},300000);
+checkBuild();
 restore();
 setInterval(()=>updateClock(),30000);
-if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"}).catch(()=>{});

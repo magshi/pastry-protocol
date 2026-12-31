@@ -118,7 +118,8 @@ dialog p,.entry{margin-top:14px}
 dialog button,.latest button{min-height:46px}
 #done,.cancel{color:var(--gold);min-width:44px}
 #vial{padding:16px 0;color:var(--gold)}
-#clearSaved,#syncBtn{margin-top:10px}
+.appVersion{margin-top:24px}
+#clearSaved,#syncBtn,#updateBtn{margin-top:10px}
 .fieldrow,.buttonrow,.sheet{line-height:1.3}
 .fieldrow{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:8px}
 .field,.remarks textarea{border:1px solid var(--muted);background:var(--paper);border-radius:10px;padding:12px}
