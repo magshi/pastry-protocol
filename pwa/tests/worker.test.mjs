@@ -354,3 +354,20 @@ test('repeats cannot be doubled or attached to an unrelated date',async t=>{
  days[1].extra=[];days[4].extra=[item];
  assert.equal((await read()).status,502);
 });
+
+test('per-day remarks are opt-in, validated and restricted to report reads',async t=>{
+ const local={PWA_OWNER_ID:'mock-owner',PWA_EXEC_URL:endpoint,PWA_TOKEN:'mock'};
+ const cycle={glucose:'',time:'',dose:'',readings:Array(11).fill('')};
+ const days=Array.from({length:7},(_,n)=>({date:new Date(Date.UTC(2026,0,1-n)).toISOString().slice(0,10),cycles:{am:cycle,pm:cycle},remarks:'<b>plain text</b>'}));
+ const calls=[];
+ t.mock.method(globalThis,'fetch',async(url,opts)=>{
+  calls.push(JSON.parse(opts.body).report);
+  return Response.json({success:true,report:true,date:days[0].date,days,remarks:'',message:'ok'});
+ });
+ const read=report=>app.fetch(req({action:'care_week',report}),local);
+ assert.equal((await (await read('true')).json()).days[1].remarks,undefined);
+ assert.equal((await (await read(true)).json()).days[1].remarks,days[1].remarks);
+ assert.deepEqual(calls,[undefined,true]);
+ days[3].remarks=null;
+ assert.equal((await read(true)).status,502);
+});

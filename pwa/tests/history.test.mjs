@@ -64,3 +64,45 @@ test('same-hour readings remain individually selectable in logging order',()=>{
  assert.deepEqual(Array.from(points,p=>p.when),[20,31,42].map(m=>'Logged 1:'+m+' AM · Jan 1'));
  assert.ok(points[0].slot<points[1].slot&&points[1].slot<points[2].slot);
 });
+
+test('report refuses older scripts, incomplete ranges and invalidated reads',async()=>{
+ const node=()=>({append(...nodes){this.nodes=nodes},setAttribute(){}});
+ const c=vm.createContext({element:node,config:true,busy:false,clockDay:()=>'today',document:{hidden:false},weekRevision:1});
+ vm.runInContext(clientSource('report'),c);
+ const [open,status]=c.reportButton(7,1).nodes;
+ c.request=async()=>({success:true,date:'today',days:Array(7)});
+ await open.onclick();
+ assert.match(status.textContent,/Update Apps Script/);
+ c.request=async()=>({success:true,date:'today',days:Array(6),report:true});
+ await open.onclick();
+ assert.match(status.textContent,/verify/);
+ c.request=async()=>{c.weekRevision++;return {success:true,date:'today',days:Array(7),report:true}};
+ await open.onclick();
+ assert.match(status.textContent,/Checking/);
+});
+
+test('30-day report retains missing dates, explicit skips, repeated tests and plain text notes',()=>{
+ function element(tag,text,cls){
+  return {tag,text,cls,cells:[],dataset:{},append(...children){this.cells.push(...children)},
+   setAttribute(){},insertCell(){const cell=element('td');cell.cellIndex=this.cells.length;this.append(cell);return cell},
+   insertRow(){const row=element('tr');this.append(row);return row},
+   createTHead(){return this},createTBody(){return this}};
+ }
+ const c=vm.createContext({element,document:{createElementNS:(_,tag)=>element(tag)}});
+ vm.runInContext(clientSource('history','timeline','report'),c);
+ const rows=Array.from({length:30},(_,i)=>day('2025-12-'+(31-i).toString().padStart(2,'0')));
+ rows[1].cycles.pm=cycle('SKIP');
+ rows[1].cycles.am.readings[5]='152';
+ rows[1].extra=[{key:'am',hour:6,value:152,at:Date.parse('2025-12-30T21:44Z'),minutes:374}];
+ rows[1].remarks='<b>sample</b>';
+ rows[2]={date:rows[2].date,missing:true};
+ const report=c.vetPreview(rows);
+ const flat=node=>[node,...node.cells.flatMap(flat)];
+ const nodes=flat(report);
+ assert.equal(report.cells.length,5);
+ assert.equal(nodes.filter(n=>n.tag==='tr').length,35);
+ assert.equal(nodes.filter(n=>n.text==='AM +6 · 152').length,2);
+ assert.ok(nodes.some(n=>n.text==='Skipped'));
+ assert.ok(nodes.some(n=>n.textContent==='Sheet row unavailable'));
+ assert.ok(nodes.some(n=>n.text==='Dec 30 · <b>sample</b>'));
+});

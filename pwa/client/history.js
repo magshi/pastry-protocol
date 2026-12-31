@@ -201,6 +201,7 @@ async function loadWeek(){
   if(r.date!==day||day!==clockDay())throw Error("History date mismatch");
   const box=$("weekData");
   box.append(weekChart(r.days,r.remarks));
+  if(typeof reportButton==="function")box.prepend(reportButton(r.days.length,version));
   $("weekState").textContent="";
   if(r.days.length<period){
    $("weekState").textContent="Showing "+r.days.length+" days. Update Apps Script for "+period+" days.";

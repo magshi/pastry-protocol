@@ -192,3 +192,58 @@ dialog button,.latest button{min-height:46px}
 .historyDetail p.small{margin:8px 0}
 .historyRemarks{white-space:pre-wrap}
 @media(max-width:355px){.readingRow,.readingRow .small{font-size:.9rem}.chartLegend{font-size:.9rem}}
+
+/* The report is a paper preview. Keep the six-column record for print. */
+.vetOpen{font-size:1.15rem;text-decoration:underline;text-underline-offset:4px}
+#weekData:has(.vetPaper) .weekChart{display:none}
+#weekData label:has(input){display:flex;align-items:center;gap:6px;min-height:44px}
+#weekData input[type=checkbox]{width:18px;height:18px;accent-color:#913456}
+.vetPaper{color-scheme:light;color:#31172b;background:white;font:14px/1.35 Georgia,serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.vetPage{padding:14px;border-top:5px solid #31172b}
+.vetHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.vetHead img{width:54px;border-radius:12px}
+.vetHead small{display:block;font:11px/1.5 Georgia,serif;color:#833250}
+.vetHead h2{font-size:2rem;font-style:italic}
+.vetPage h3{font-size:1.28rem;border-top:1px solid #bb8865;padding-top:8px;margin-top:14px;break-after:avoid}
+.vetPage p{margin:5px 0;font:13px/1.4 Georgia,serif;color:#584951}
+.vetPage .vetKey{color:#903254;white-space:pre}
+.vetScroll svg{display:block;width:100%;font:13px Georgia,serif;fill:#574856}
+.vetPage table{width:100%;border-collapse:collapse;font:inherit;table-layout:fixed}
+.vetPage th,.vetPage td{padding:5px 3px;text-align:right;border-bottom:1px solid #e3dad5;vertical-align:top}
+.vetPage th:first-child{text-align:left;width:11%}
+.vetPage th:nth-child(4){width:27%}
+.vetPage thead{color:#903254}
+.vetPage tr{break-inside:avoid}
+.vetPage tbody tr:nth-child(odd){background:#f9f6f4}
+.vetPage td small{display:block;color:#62545a;font:11px/1.3 Georgia,serif}
+.vetPage td div+div{margin-top:3px}
+.vetPage .vetRemark{white-space:pre-wrap;color:#31172b}
+.vetPage .vetEvent{color:#00615e;font-weight:600}
+.vetPage .vetFoot{border-top:1px solid #bb8865;padding-top:6px;margin-top:14px;font:italic 12px Georgia,serif}
+@media screen{
+ .vetPaper{margin:0 -10px}
+ .vetPage thead{position:absolute;clip-path:inset(100%);width:1px;overflow:hidden}
+ .vetPage table,.vetPage tbody{display:block}
+ .vetPage tbody tr{display:grid;grid-template-columns:1fr 1fr;padding:6px;gap:5px}
+ .vetPage tbody th:first-child,.vetPage td:nth-child(4),.vetPage td[colspan]{grid-column:1/-1;width:auto}
+ .vetPage td{text-align:left;border:0}
+ .vetPage td:before{content:attr(data-label);display:block;font:12px Georgia;color:#903254}
+ .vetScroll{overflow-x:auto}
+ .vetScroll svg{min-width:465px}
+}
+@media print{
+ @page{margin:12mm}
+ html:has(.vetPaper),body:has(.vetPaper){background:white;color:#31172b;color-scheme:light}
+ body:has(.vetPaper) :is(body,main,#log,#week,#weekData,#weekData>div)>:not(.vetPaper):not(:has(.vetPaper)){display:none!important}
+ body:has(.vetPaper)>:not(main){display:none!important}
+ body:has(.vetPaper) main{padding:0;max-width:none}
+ .vetPaper{font-size:10pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .vetPage{padding:10px 0 0}
+ .vetPage+.vetPage{break-before:page}
+ .vetHead>div:last-child{margin-left:auto;text-align:right;font-size:12pt}
+ .vetPage p{font-size:8.5pt}
+ .vetPage td small{font-size:8pt}
+ .vetPage .vetKey{text-align:right;margin-top:-21px}
+ .vetScroll svg{max-height:48mm}
+}
+.vetPage:has(.vetEvent,.vetRemark:not([hidden])) .vetEmpty{display:none}

@@ -18,7 +18,7 @@ function fixture(){
  return {c,el,loads,store,calls};
 }
 test('release marker matches versioned UI resources and contains no connection details',async()=>{
- const get=path=>app.fetch(new Request('https://example.org'+path),{CARE_SHEET_ID:'private-test-sheet-id-12345'});
+ const get=path=>app.fetch(new Request('https://example.org'+path),{CARE_SHEET_ID:'mock-'.repeat(5)});
  const r=await get('/version.json');
  assert.equal(r.headers.get('cache-control'),'no-store');
  const data=await r.json(),{build}=data;
