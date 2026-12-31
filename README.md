@@ -121,6 +121,10 @@ Open **Glucose history** and choose 7 or 14 days. Tap a date on the chart to see
 
 Today's remarks appear as plain text in the expanded view. The weekly response stays out of the saved dashboard. Under **Add remark**, tap a topic to insert an editable label. Enter the details yourself and review them before saving. Medication prompts never create an insulin entry or infer administration.
 
+### Unconfirmed saves
+
+If a save loses its response, the app checks the dashboard without repeating the write. **Save unconfirmed** stays visible until you check the spreadsheet and select **I checked the sheet**. This only dismisses the warning. A missing entry during a refresh does not prove the request failed. Check your own administration records too. The tab remembers only the affected entry types and dates for recovery in session storage. Closing the tab or blocking storage can discard that warning.
+
 ### Request timings
 
 Open **Settings → Request timings** after refreshing. The most recent request of each type stays in memory until reload. Setup is the Worker connection lookup. Google includes the Apps Script call, sheet operations and response retrieval. Compare it with elapsedMs in Apps Script executions to investigate slow requests. A timeout can occur before the breakdown arrives. No extra sheet reads are made.
