@@ -118,6 +118,12 @@ dialog p,.entry{margin-top:14px}
 dialog button,.latest button{min-height:46px}
 #done,.cancel{color:var(--gold);min-width:44px}
 #vial{padding:16px 0;color:var(--gold)}
+#diagnostics{margin-top:10px;border-block:var(--rule)}
+#diagnostics dl{margin:4px 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 12px;font-size:1rem}
+#diagnostics dt{color:var(--muted)}
+#diagnostics dd{margin:0;text-align:right}
+#diagHealth{color:var(--gold)}
+#diagHint{margin:12px 0 16px}
 .appVersion{margin-top:24px}
 #clearSaved,#syncBtn,#updateBtn{margin-top:10px}
 .fieldrow,.buttonrow,.sheet{line-height:1.3}

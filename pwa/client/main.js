@@ -13,6 +13,7 @@ $("clearSaved").onclick=()=>{invalidate();$("setupStatus").textContent="Saved da
 $("done").onclick=()=>$("setup").close();
 $("syncBtn").addEventListener("click",()=>config?refresh():restore());
 $("refresh").addEventListener("click",refresh);
+$("diagBuild").textContent=appBuild.slice(0,8);
 $("buildStatus").textContent="Build "+appBuild.slice(0,8);
 $("updateBtn").onclick=()=>checkBuild(true);
 $("updateNotice").onclick=()=>$("setup").showModal();

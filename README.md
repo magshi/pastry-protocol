@@ -150,6 +150,12 @@ Today's remarks appear as plain text in the expanded view. History and remarks s
 
 If a pre-shot, insulin or remark form stays open past Pacific midnight, reopen it to confirm the new date. Mid-cycle readings follow their confirmed shot cycle. If a save loses its response, the app checks the dashboard without repeating the write. **Save unconfirmed** stays visible until you check the spreadsheet and select **I checked the sheet**. This only dismisses the warning. A missing entry during a refresh does not prove the request failed. Check your own administration records too. The tab remembers only the affected entry types and dates for recovery in session storage. Closing the tab or blocking storage can discard that warning.
 
+### Diagnostics
+
+Open **Settings → Diagnostics**. The last successful sync for this session appears just above the panel. **Refresh** checks the dashboard without writing to the spreadsheet. Verified means today’s row and both summaries loaded. Partial means the row loaded but a summary was unavailable. Unverified means the app could not verify today’s row. Saved data never confirms the current layout.
+
+Apps Script reports its code release (starting at v2.2.0), independent of the Google deployment number and frontend build. Full tabs use Time columns and compact tabs use Units cell notes. Older deployments still work but need an update to report their version and layout. The panel reports the current sheet date’s tab only.
+
 ### Request timings
 
 Open **Settings → Request timings** after refreshing. The most recent request of each type stays in memory until reload. Setup is the Worker connection lookup. Google includes the Apps Script call, sheet operations and response retrieval. Compare it with elapsedMs in Apps Script executions to investigate slow requests. A timeout can occur before the breakdown arrives. No extra sheet reads are made.

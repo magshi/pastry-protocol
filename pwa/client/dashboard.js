@@ -4,9 +4,25 @@ async function refresh(){
  setBusy(true);
  try{await refreshInside()}finally{setBusy(false)}
 }
+// Only the current network response can verify a layout. Never infer it
+// from the year, the saved connection or the cached dashboard.
+function diagnostics(state,response){
+ const info=response?.diagnostics;
+ const verified=state==="Verified"||state==="Partial";
+ $("diagHealth").textContent=state;
+ $("diagVersion").textContent=info?"v"+info.version:verified?"Not reported":"Unverified";
+ $("diagLayout").textContent=info?response.date.slice(0,4)+" · "+(info.layout==="compact"?"Compact":"Full"):"Unverified";
+ $("diagTimes").textContent=info?(info.layout==="compact"?"Units cell notes":"Time columns"):"Unverified";
+ $("diagHint").textContent=state==="Checking…"?"Reading the sheet…":
+  !verified?"Refresh to verify the sheet. Saved data can’t confirm its layout.":
+  !info?"Update the existing Apps Script deployment to show its version and layout.":
+  state==="Partial"?"Today’s row loaded. Check the sheet for unavailable summaries.":
+  "Today’s row and both summaries loaded. This check reads only.";
+}
 async function refreshInside(){
  $("vial").hidden=true;
  try{await updateDashboard()}catch{
+  diagnostics("Unverified");
   clearJournal();
   invalidate();
   showCycles(null,"stale");
@@ -17,6 +33,7 @@ async function refreshInside(){
  }
 }
 async function updateDashboard(){
+ diagnostics("Checking…");
  resetHistoryReads();
  clearJournal();
  clearWeek();
@@ -64,6 +81,7 @@ async function updateDashboard(){
  }
  if(today&&$("journal").open)loadJournal();
  const complete=!!(today&&g.success&&i.success);
+ diagnostics(complete?"Verified":today?"Partial":"Unverified",today?r:null);
  $("retryActions").hidden=complete;
  $("setupStatus").textContent=complete?"Connected":([r,g,i].find(x=>x.unreachable)?.message||(!r.success?r.message:"Some entries couldn’t be verified. Check the sheet."));
  if(complete)$("lastSync").textContent="Last successful sync · "+new Date().toLocaleString("en-US",{timeZone:"America/Los_Angeles",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+" PT";

@@ -13,6 +13,17 @@
 <div class="vialSection"><div class="hairline" aria-hidden="true"></div><p id="vial" hidden></p><div class="hairline" aria-hidden="true"></div></div><h3>Sheet connection</h3><p id="connection">Checking connection…</p>
 <p id="setupStatus" role="status"></p><p class="small" id="lastSync">No successful sync this session.</p>
 <!--sheet-link-->
+<details id="diagnostics">
+<summary>Diagnostics</summary>
+<dl>
+<dt>Dashboard</dt><dd id="diagHealth">Not checked</dd>
+<dt>Apps Script</dt><dd id="diagVersion">Unverified</dd>
+<dt>Sheet layout</dt><dd id="diagLayout">Unverified</dd>
+<dt>Shot times</dt><dd id="diagTimes">Unverified</dd>
+<dt>App build</dt><dd id="diagBuild"></dd>
+</dl>
+<p class="small" id="diagHint">Refresh to verify the sheet.</p>
+</details>
 <details><summary>Request timings</summary><p class="small">Latest request per type, newest first. Total includes setup and Google. Google includes Apps Script, sheet access and network time.</p><div id="timings"></div></details>
 <button type="button" class="secondary" id="syncBtn">Refresh</button><p class="small">Log insulin only after giving it. The sheet records the current time. Nothing is queued offline.</p><p class="small">This browser remembers today’s dashboard for faster reopening. Saved readings are unverified until the sheet refreshes.</p><button type="button" id="clearSaved" class="secondary">Clear saved dashboard</button>
 <h3 class="appVersion">App updates</h3>

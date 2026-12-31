@@ -371,3 +371,15 @@ test('per-day remarks are opt-in, validated and restricted to report reads',asyn
  days[3].remarks=null;
  assert.equal((await read(true)).status,502);
 });
+
+test('dashboard diagnostics allow only a release version and recognized layout',async t=>{
+ const local={PWA_OWNER_ID:'mock-owner',PWA_EXEC_URL:endpoint,PWA_TOKEN:'mock'};
+ const cycle={glucose:'',dose:'',time:'',readings:Array(11).fill('')};
+ let diagnostics={version:'2.2.0',layout:'compact',secret:'excluded'};
+ t.mock.method(globalThis,'fetch',async()=>Response.json({success:true,message:'ok',date:'2027-01-01',cycles:{am:cycle,pm:cycle},diagnostics}));
+ const read=async()=> (await (await app.fetch(req({action:'today'}),local)).json()).diagnostics;
+ assert.deepEqual(await read(),{version:'2.2.0',layout:'compact'});
+ for(const bad of [undefined,{layout:'full',version:'https://example.org'},{layout:'other',version:'2.2.0'}]){
+  diagnostics=bad;assert.equal(await read(),undefined);
+ }
+});

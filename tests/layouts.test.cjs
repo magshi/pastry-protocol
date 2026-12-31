@@ -143,3 +143,12 @@ test('legacy dose and time stay numeric, even a blank-displaying time formula bl
  assert.deepEqual(old.writes,[3,4]);
  assert.equal(old.cells[3],450/1440);
 });
+test('dashboard reports the current verified layout across the year boundary without writing',()=>{
+ const {ctx,ss,old,fresh}=fixture();
+ for(const [tab,layout] of [[old,'full'],[fresh,'compact']]){
+  ctx.day=()=>tab.cells[0];
+  const result=ctx.overview(ss,new Date(tab.cells[0]+'T20:00Z'));
+  assert.deepEqual(result.diagnostics,{version:vm.runInContext('SCRIPT_RELEASE',ctx),layout});
+  assert.deepEqual(tab.writes,[]);
+ }
+});
