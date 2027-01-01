@@ -237,10 +237,24 @@ test('token-only secret uses the sole encrypted destination and never falls back
  }finally{globalThis.fetch=original}
 });
 
+test('latest readings appear once inside Glucose history before the range controls',async()=>{
+ const page=await (await worker.fetch(new Request(origin))).text();
+ const history=page.match(/<details id="week"[^>]*>(.*?)<\/details>/s)?.[1];
+ assert.ok(history);
+ const start=history.indexOf('</summary>');
+ const end=history.indexOf('id="range"');
+ assert.ok(start>=0&&end>start);
+ for(const id of ['bgStat','doseStat']){
+  const marker='id="'+id+'"';
+  assert.equal(page.split(marker).length,2);
+  assert.ok(history.slice(start,end).includes(marker));
+ }
+});
+
 test('journal dividers are decorative and the browser favicon is a separate RGBA PNG',async()=>{
  const page=await (await worker.fetch(new Request(origin))).text();
  assert.equal(page.match(/<div class="sprig" aria-hidden="true">/g).length,1);
- assert.equal(page.match(/<div class="hairline" aria-hidden="true">/g).length,7);
+ assert.equal(page.match(/<div class="hairline" aria-hidden="true">/g).length,6);
  assert.match(page,/class="accent stem" aria-hidden="true">[^]*?<\/svg><\/div><div class="cycle pm">/);
  assert.match(page,/class="accent sparkle" aria-hidden="true">[^]*?<\/svg><\/div><div class="actions">/);
  assert.ok(page.includes('</details><div class="hairline" aria-hidden="true"></div><details'));
