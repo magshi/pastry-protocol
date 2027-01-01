@@ -18,13 +18,15 @@ $("buildStatus").textContent="Build "+appBuild.slice(0,8);
 $("updateBtn").onclick=()=>checkBuild(true);
 $("updateNotice").onclick=()=>$("setup").showModal();
 document.addEventListener("visibilitychange",()=>{
+ resetTiming();
  visibilityChanged();
  if(!document.hidden)checkBuild();
 });
-window.addEventListener("pageshow",event=>{if(event.persisted)checkBuild()});
-window.addEventListener("online",()=>checkBuild());
+window.addEventListener("pageshow",event=>{if(event.persisted){resetTiming();checkBuild();updateClock(true)}});
+window.addEventListener("online",()=>{checkBuild();updateClock(true)});
 setInterval(()=>{if(!document.hidden)checkBuild()},300000);
 checkBuild();
 restore();
-setInterval(()=>updateClock(),30000);
+window.addEventListener("offline",resetTiming);
+setInterval(()=>{updateClock();tickTiming()},30000);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"}).catch(()=>{});

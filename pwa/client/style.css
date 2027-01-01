@@ -273,3 +273,11 @@ dialog button,.latest button{min-height:46px}
  .vetScroll svg{max-height:48mm}
 }
 .vetPage:has(.vetEvent,.vetRemark:not([hidden])) .vetEmpty{display:none}
+
+#shotTiming{text-align:center;padding:0 0 14px;border-bottom:var(--rule)}
+#shotPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#shotPair>div+div{border-left:var(--rule)}
+#shotPair span{display:block;font-size:clamp(1.25rem,6.2vw,1.66rem);line-height:1.3}
+#shotInterval{color:var(--gold)}
+#shotPair small{display:block;margin-top:3px;font-size:.96rem;color:var(--muted)}
+#skipTiming{color:var(--muted);font-size:1.12rem}
