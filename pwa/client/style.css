@@ -39,7 +39,7 @@ h1{font-size:clamp(1.9rem,9.8vw,3rem);font-style:italic;font-weight:400;line-hei
 .sprig svg{width:17%;max-width:65px;height:auto}
 @media(max-width:355px){.journalTitle{padding-right:0;padding-top:44px}.sprig{margin-block:8px}}
 .stats,.pair,.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--column-gap)}
-.stats{padding-bottom:clamp(10px,1.65svh,16px);font-size:1.06rem;color:var(--muted)}
+.stats{padding-top:14px;padding-bottom:clamp(10px,1.65svh,16px);font-size:1.06rem;color:var(--muted)}
 .stats output{display:block;min-height:3.5rem;color:var(--ink);font-size:1rem}
 .stats strong,.pair strong,.addValue{font-weight:400;font-size:1.55rem;line-height:1.23}
 .stats strong{font-size:1.86rem}
