@@ -128,13 +128,23 @@ Use this repository as the source of truth. GitHub merges do not publish either 
 
 ## Local Apps Script deployment with clasp (optional)
 
-Use Node.js 22+ and [enable the Apps Script API](https://script.google.com/home/usersettings). From the root of your pastry-protocol checkout, run `npm install` and `npm run clasp:login`. If you have no local configuration yet, copy `.clasp.example.json` to `.clasp.json`. Enter the existing standalone project's Script ID from Project Settings. Keep that file and your credentials private.
+### One-time Mac setup
 
-1. Back up remote files and compare the manifest, scopes and time zone. A push replaces project files. Preserve Script Properties including SIRI_TOKEN and PWA_TOKEN.
-2. Run `npm run clasp:status`. Stop unless only Code.gs and appsscript.json are tracked for upload.
-3. Run `npm run clasp:deployments` and identify the existing web app deployment ID from its /exec URL.
-4. For an authorized release, run `npm run clasp:push`. After a successful push, verify the remote code matches the reviewed revision. Run `npm run clasp:deploy -- EXISTING_DEPLOYMENT_ID` with the actual ID. This versions the remote project and preserves the URL. Both commands run local tests first.
-5. Check `last_glucose` from each client. To roll back, edit the same deployment in Manage deployments and choose the previous version. The PWA is released separately.
+Use Node.js 22+ and the existing Google account. [Enable the Apps Script API](https://script.google.com/home/usersettings). In a current checkout on main run `npm ci && npm run clasp:setup`.
+
+1. Paste the Script ID from Apps Script → Project Settings into Terminal.
+2. Sign in to Google in the browser that opens. The temporary login manifest requests Apps Script project, deployment, web app deployment and email access. It is never pushed.
+3. Paste the current web app URL from Deploy → Manage deployments, ending in /exec. Keep identifiers and credentials out of chat and Git.
+
+Setup checks that the numbered deployment and Google editor match the local Code.gs. It makes no changes to the remote project. The target is stored at ~/.config/pastry-protocol/target.json and the named pastry-protocol clasp profile uses ~/.clasprc.json. Keep both private. Rerun setup to reauthorize. To disconnect locally, run `npx --no-install clasp --user pastry-protocol logout` and remove the target file.
+
+### Release an approved backend change
+
+From clean main run `git pull --ff-only && npm run clasp:release`. Refresh dependencies with `npm ci` if the lockfile changed. Frontend-only changes require no Apps Script release.
+
+The command checks main against origin, runs tests and skips unchanged code. It compares the editor to the deployed version, checks the previous code against Git history and stages only Code.gs and the existing Google manifest in a private temporary folder. A push replaces the project contents. Avoid editing Google during release. The command verifies the upload and numbered version before updating the same deployment. It never edits Script Properties, the sheet, or shortcuts.
+
+If interrupted after upload, compare the Google editor with the previous deployed version before retrying. Unpublished edits, additional files and manifest changes stop the release. Review those manually. For rollback use Manage deployments → Edit on the same deployment and select the previous numbered version. After release check Diagnostics and the Siri last glucose shortcut. Never submit a test dose.
 
 ## Reviewing recent care
 

@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "test": "node --test tests/*.test.cjs pwa/tests/*.mjs",
+    "clasp:setup": "node scripts/clasp-release.cjs setup",
+    "clasp:release": "node scripts/clasp-release.cjs release",
     "clasp:login": "clasp login",
     "clasp:status": "clasp show-file-status",
     "clasp:push": "npm test && clasp push",
