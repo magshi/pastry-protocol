@@ -30,7 +30,15 @@
 <p id="buildStatus" class="small" role="status"></p>
 <button type="button" class="secondary" id="updateBtn">Check for updates</button></dialog><p id="offline" role="status" hidden>Sheet unavailable. Open Settings to refresh.</p>
 <button type="button" id="updateNotice" hidden>App update available · Review in Settings</button>
-<section id="log" hidden><div class="status ok" role="status" id="receipt"></div><section id="recovery" hidden>
+<section id="log" hidden>
+<section id="shotTiming" aria-label="Recorded shot timing" hidden>
+ <div id="shotPair">
+  <div><span id="cycleAge"></span><small>Current cycle</small></div>
+  <div><span id="shotInterval"></span><small id="intervalLabel"></small></div>
+ </div>
+ <p id="skipTiming" hidden></p>
+</section>
+<div class="status ok" role="status" id="receipt"></div><section id="recovery" hidden>
 <p role="alert">Save unconfirmed</p><p id="pendingList" tabindex="-1"></p>
 <p>The entry may already be on the sheet. For glucose, check both the year tab and Readings before logging again. Refresh only reads the sheet.</p>
 <span id="checkLink"></span><button type="button" id="checkSave">Refresh</button>

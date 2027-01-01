@@ -87,7 +87,10 @@ document.querySelectorAll(".entry").forEach(form=>form.addEventListener("submit"
     if(!pendingRemark||pendingRemark.value!==value||pendingRemark.day!==entryDay)pendingRemark={value,day:entryDay,id:crypto.randomUUID()};
     r=await save({request_id:pendingRemark.id,expected_date:entryDay});
     if(!r||r.success)pendingRemark=null;
-   }else {invalidate();r=await save({expected_date:entryDay})}}
+   }else {
+    if(insulin)resetTiming();
+    invalidate();r=await save({expected_date:entryDay})
+   }}
   if(!r){
    form.closest("dialog").close();
    needsReview(action);
