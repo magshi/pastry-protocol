@@ -65,3 +65,39 @@ test('editor changes during preflight block the push',()=>{
   assert.throws(()=>release(target,next,{...api,pull}),/Editor changed/);
   assert.deepEqual(api.writes,[]);
 });
+
+const starter = 'function myFunction() {\n\n}\n';
+test('one empty starter allows setup and a no-op release without a push',()=>{
+  for(const setup of [true,false]){
+    const api=fake();
+    api.live.code=starter+old;
+    assert.match(release(target,old,api,setup),/Nothing was deployed/);
+    assert.deepEqual(api.writes,[]);
+  }
+});
+test('the next release checks the old code against history without the starter',()=>{
+  const api=fake();
+  api.live.code=starter+old;
+  api.reviewed=source=>source===old;
+  release(target,next,api);
+  assert.equal(api.pull().code,next);
+  assert.deepEqual(api.writes,['push','version',[deploymentId,6]]);
+});
+test('reject nonempty, repeated or misplaced placeholders and unrelated edits',()=>{
+  for(const source of ['function myFunction() { return 1; }\n'+old,
+    'function myFunction() { /* keep */ }\n'+old,starter+starter+old,
+    old+'\n'+starter,starter+old+'\nrun();',starter+old.replace(' = ', '=')]){
+    const api=fake();
+    api.live.code=source;
+    api.reviewed=value=>value===old;
+    assert.throws(()=>release(target,old,api,true),/differs/);
+    assert.throws(()=>release(target,next,api),/Git history/);
+    assert.deepEqual(api.writes,[]);
+  }
+});
+test('a starter added only in the editor still counts as unpublished',()=>{
+  const api=fake();
+  api.pull=n=>n?api.live:{...api.live,code:starter+old};
+  assert.throws(()=>release(target,old,api,true),/unpublished/);
+  assert.deepEqual(api.writes,[]);
+});

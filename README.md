@@ -136,7 +136,7 @@ Use Node.js 22+ and the existing Google account. [Enable the Apps Script API](ht
 2. Sign in to Google in the browser that opens. The temporary login manifest requests Apps Script project, deployment, web app deployment and email access. It is never pushed.
 3. Paste the current web app URL from Deploy → Manage deployments, ending in /exec. Keep identifiers and credentials out of chat and Git.
 
-Setup checks that the numbered deployment and Google editor match the local Code.gs. It makes no changes to the remote project. The target is stored at ~/.config/pastry-protocol/target.json and the named pastry-protocol clasp profile uses ~/.clasprc.json. Keep both private. Rerun setup to reauthorize. To disconnect locally, run `npx --no-install clasp --user pastry-protocol logout` and remove the target file.
+Setup checks that the numbered deployment and Google editor match the local Code.gs. When comparing Google code with Git, setup and release allow one empty `function myFunction() {}` at the start, normalized line endings and trailing whitespace at the end of the file. Setup makes no changes to the remote project. The target is stored at ~/.config/pastry-protocol/target.json and the named pastry-protocol clasp profile uses ~/.clasprc.json. Keep both private. Rerun setup to reauthorize. To disconnect locally, run `npx --no-install clasp --user pastry-protocol logout` and remove the target file.
 
 ### Release an approved backend change
 

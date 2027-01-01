@@ -56,9 +56,12 @@ function release({deploymentId},code,api,setup=false) {
   check(isDeepStrictEqual(live,head),'Google has unpublished changes. Compare them in Apps Script first.');
   const version = source => source.match(/^const SCRIPT_RELEASE\s*=\s*['"](\d+\.\d+\.\d+)['"]/m)?.[1];
   check(version(code)&&version(live.code),'Missing Pastry Protocol release marker.');
-  if (live.code===code) return 'Verified version '+previous+'. Code is current. Nothing was deployed.';
+  // Ignore one empty starter function only when comparing Google with Git.
+  // Editor drift, staged uploads and numbered versions still use strict checks.
+  const deployed = live.code.replace(/^function myFunction\(\) \{[ \t\n]*\}[ \t]*\n(?:[ \t]*\n)*/, '');
+  if (live.code===code || deployed===code) return 'Verified version '+previous+'. Code is current. Nothing was deployed.';
   check(!setup,'The deployed code differs from this checkout. Compare Code.gs before setup.');
-  check(api.reviewed(live.code),'Deployed Code.gs differs from Git history. Review it before pushing.');
+  check(api.reviewed(deployed),'Deployed Code.gs differs from Git history. Review it before pushing.');
   check(version(code)!==version(live.code),'Bump SCRIPT_RELEASE before deploying changed code.');
   const next = {code,manifest:live.manifest};
   const label = 'Pastry Protocol '+version(code);
