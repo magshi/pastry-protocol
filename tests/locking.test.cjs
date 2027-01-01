@@ -54,7 +54,9 @@ test('diagnostics identify the failing phase without raw exceptions or record da
 
 test('only the app credential can read history even when the dashboard loads',()=>{
  for(const slot of ['PWA_TOKEN','API_TOKEN','SIRI_TOKEN']){
-  assert.equal(simulate('today',{slot}).result.success,true);
+  const dashboard=simulate('today',{slot});
+  assert.equal(dashboard.result.success,slot!=='API_TOKEN');
+  if(slot==='API_TOKEN')assert.deepEqual(dashboard.trace,[]);
   const history=simulate('care_week',{slot});
   assert.equal(history.result.success,slot==='PWA_TOKEN');
   if(slot!=='PWA_TOKEN')assert.ok(!history.trace.includes('free handler'));

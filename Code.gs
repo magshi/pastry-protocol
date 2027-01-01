@@ -1,5 +1,5 @@
 // Croissant Siri Logger v2 — Google Apps Script (V8)
-// Same endpoint, API token, and shortcut request/response fields as v1.
+// Keep the existing endpoint. Use separate Siri and PWA credentials.
 // Readings and injections are records only; this script never recommends a dose.
 // Configure SPREADSHEET_ID in Project Settings > Script properties.
 function spreadsheetId() {
@@ -14,7 +14,7 @@ function timezone() {
   return configuredZone;
 }
 // Bump for each Code.gs release. Independent of Google's deployment number.
-const SCRIPT_RELEASE = '2.2.0';
+const SCRIPT_RELEASE = '2.3.0';
 const HEADER = 6;
 const FIRST = 7;
 const CYCLES = { am: { bg: 2, dose: 3, time: 4 }, pm: { bg: 16, dose: 17, time: 18 } };
@@ -22,7 +22,7 @@ const CYCLES = { am: { bg: 2, dose: 3, time: 4 }, pm: { bg: 16, dose: 17, time: 
 const ACTIONS = ['am_preshot','pm_preshot','am_insulin','pm_insulin','am_skip','pm_skip','mid_cycle','remarks','last_glucose','last_insulin','today','care_week'];
 function clientFor(token, props) {
   if (typeof token !== 'string' || !token.trim()) return '';
-  for (const [name,key] of [['pwa','PWA_TOKEN'],['siri','SIRI_TOKEN'],['legacy','API_TOKEN']]) {
+  for (const [name,key] of [['pwa','PWA_TOKEN'],['siri','SIRI_TOKEN']]) {
     if (token === props.getProperty(key)) return name;
   }
   return '';

@@ -22,7 +22,7 @@ test('missing spreadsheet configuration fails closed',()=>{
 });
 test('unauthenticated requests cannot reach spreadsheet services',()=>{
   const run=context({API_TOKEN:'fictional-secret'});
-  const result=run("doPost({postData:{contents:JSON.stringify({token:'wrong',action:'last_insulin'})}})");
+  const result=run("doPost({postData:{contents:JSON.stringify({token:'fictional-secret',action:'last_insulin'})}})");
   assert.equal(result.success,false);
   assert.match(result.message,/Unauthorized/);
 });

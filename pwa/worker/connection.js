@@ -11,15 +11,14 @@ async function vault(env,user){
       if(!obj)return null;
       const bytes=new Uint8Array(await obj.arrayBuffer());
       const clear=await crypto.subtle.decrypt(params(bytes.slice(0,12)),key,bytes.slice(12));
-      return {...JSON.parse(new TextDecoder().decode(clear)),scope:Array.from(bytes.slice(0,12)).join("-")};
+      return {endpoint:JSON.parse(new TextDecoder().decode(clear)).endpoint,scope:Array.from(bytes.slice(0,12)).join("-")};
     },
   };
 }
 async function connection(env,user){
   // Never combine a partially configured destination with a saved connection.
-  const tokenSet=env.PWA_TOKEN!==undefined;
-  if(tokenSet&&(typeof env.PWA_TOKEN!=="string"||!env.PWA_TOKEN.trim()||
-     env.PWA_TOKEN.trim()!==env.PWA_TOKEN||env.PWA_TOKEN.length>512))throw Error();
+  if(typeof env.PWA_TOKEN!=="string"||!env.PWA_TOKEN.trim()||
+     env.PWA_TOKEN.trim()!==env.PWA_TOKEN||env.PWA_TOKEN.length>512)throw Error();
   if(env.PWA_OWNER_ID!==undefined||env.PWA_EXEC_URL!==undefined){
     if(!env.PWA_OWNER_ID||!endpoint(env.PWA_EXEC_URL)||!env.PWA_TOKEN)throw Error();
     if(user!==env.PWA_OWNER_ID)return null;
@@ -27,7 +26,7 @@ async function connection(env,user){
     return {endpoint:env.PWA_EXEC_URL,token:env.PWA_TOKEN,scope:"site-"+Array.from(new Uint8Array(hash)).join("-")};
   }
   const saved=await (await vault(env,user)).read();
-  if(!saved||!tokenSet)return saved;
+  if(!saved)return null;
   // A site-wide secret must never be forwarded to a second user's deployment.
   // Token-only setup is for a single existing connection on an owner-only site.
   const records=await env.BUCKET.list({prefix:"connection/v1/",limit:2});

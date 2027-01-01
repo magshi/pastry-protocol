@@ -5,7 +5,7 @@ const ctx=vm.createContext({PropertiesService:{getScriptProperties:()=>props},Ut
 vm.runInContext(require('node:fs').readFileSync('Code.gs','utf8'),ctx);
 test('independent revocation, missing tokens rejected',()=>{
  assert.equal(ctx.clientFor('s',props),'siri'); assert.equal(ctx.clientFor('w',props),'pwa');
- delete state.API_TOKEN; for(const v of ['old',null,undefined,'']) assert.equal(ctx.clientFor(v,props),'');
+ for(const v of ['old',null,undefined,'']) assert.equal(ctx.clientFor(v,props),'');
 });
 test('separate rate windows',()=>{
  for(let i=0;i<60;i++)assert.ok(ctx.admit(props,'pwa',60000));
