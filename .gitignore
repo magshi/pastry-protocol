@@ -4,3 +4,19 @@
 .env.*
 node_modules/
 *.csv
+
+# Local-only deployment, push and care data
+.npmrc
+target.json
+hosting.json
+*.pem
+*.p12
+*.key
+*.har
+*.xlsx
+*.tsv
+*.log
+*.tar.gz
+credentials*.json
+client_secret*.json
+service-account*.json

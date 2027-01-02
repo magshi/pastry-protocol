@@ -114,7 +114,7 @@ async function main() {
   process.umask(0o077);
   const setup = process.argv[2]==='setup';
   check(setup||process.argv[2]==='release','Use clasp:setup or clasp:release.');
-  check(fs.existsSync(executable),'Run npm ci first.');
+  check(fs.existsSync(executable),'Run npm ci --ignore-scripts first.');
   const code = clean(read(path.join(root,'Code.gs')));
   if (setup) {
     const rl = createInterface({input:process.stdin,output:process.stdout});
@@ -145,7 +145,7 @@ async function main() {
     const sha = git('rev-parse','HEAD');
     git('fetch','origin','main');
     check(sha===git('rev-parse','FETCH_HEAD'),'Update main with git pull --ff-only, then retry.');
-    run('npm',['test'],root,true);
+    run('npm',['run','verify'],root,true);
     check(sha===git('rev-parse','HEAD')&&!git('status','--porcelain')&&clean(git('show','HEAD:Code.gs'))===code,'Checkout changed while testing.');
     console.log(release(target,code,client(target.scriptId)));
   }
