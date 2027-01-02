@@ -10,6 +10,7 @@
 <g fill="#edd6ad"><circle cx="28" cy="5" r="1.9"/><circle cx="21" cy="10" r="1.55"/><circle cx="68" cy="4" r="1.7"/><circle cx="94" cy="8" r="2"/><circle cx="88" cy="17" r="1.8"/></g>
 </svg></div>
 <dialog id="setup" class="sheet" aria-labelledby="stitle"><div class="sectionhead"><h2 id="stitle">Settings</h2><button id="done">Done</button></div>
+<button id="alertOpen">Notifications <span aria-hidden="true">›</span></button>
 <div class="vialSection"><div class="hairline" aria-hidden="true"></div><p id="vial" hidden></p><div class="hairline" aria-hidden="true"></div></div><h3>Sheet connection</h3><p id="connection">Checking connection…</p>
 <p id="setupStatus" role="status"></p><p class="small" id="lastSync">No successful sync this session.</p>
 <!--sheet-link-->
@@ -28,7 +29,43 @@
 <button type="button" class="secondary" id="syncBtn">Refresh</button><p class="small">Log insulin only after giving it. The sheet records the current time. Nothing is queued offline.</p><p class="small">This browser remembers today’s dashboard for faster reopening. Saved readings are unverified until the sheet refreshes.</p><button type="button" id="clearSaved" class="secondary">Clear saved dashboard</button>
 <h3 class="appVersion">App updates</h3>
 <p id="buildStatus" class="small" role="status"></p>
-<button type="button" class="secondary" id="updateBtn">Check for updates</button></dialog><p id="offline" role="status" hidden>Sheet unavailable. Open Settings to refresh.</p>
+<button type="button" class="secondary" id="updateBtn">Check for updates</button></dialog>
+<dialog id="alerts" class="sheet" aria-labelledby="alertTitle">
+<div class="sectionhead"><img width="70" height="70" alt="" src="/journal-evening.webp" loading="lazy"><h2 id="alertTitle">Notifications</h2><button id="alertClose">Done</button></div>
+<div class="sprig alertFlower" aria-hidden="true">
+<svg viewBox="0 0 100 26" fill="none">
+<path d="M3 21C25 5 49 29 76 9Q84 4 94 8M43 17Q32 14 28 5M33 13L21 10M58 16Q68 11 68 4M74 10Q83 11 88 17" stroke="#baa06d" stroke-width=".85"/>
+<path fill="#9c986e" d="M22 15Q9 14 4 8Q18 8 22 15M25 15Q19 24 6 24Q15 17 25 15M54 17Q58 6 65 4Q63 13 54 17M75 10Q79 16 84 15Q80 11 75 10"/>
+<g fill="#edd6ad"><circle cx="28" cy="5" r="1.9"/><circle cx="21" cy="10" r="1.55"/><circle cx="68" cy="4" r="1.7"/><circle cx="94" cy="8" r="2"/><circle cx="88" cy="17" r="1.8"/></g>
+</svg></div>
+<p class="small" role="status" id="alertStatus"></p>
+<button id="alertStop" hidden>Turn off reminders on the other device</button>
+<div class="alertRow"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7M10 20q2 3 4 0M12 1v2"/></svg>
+<div><label for="alert-allow">Allow notifications</label><small>On this device</small></div>
+<input id="alert-allow" type="checkbox" role="switch"></div>
+<fieldset id="alertTypes"><h3>Insulin</h3>
+<div class="alertRow"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4a9 9 0 1 0 .01 0M12 8v5l3 2M3 3l-2 3M21 3l2 3"/></svg>
+<div><label for="alert-before">Upcoming shot</label><select id="time-before" aria-label="Upcoming shot timing"><option value="15">15 min before</option><option value="30">30 min before</option><option value="60">60 min before</option></select></div>
+<input id="alert-before" type="checkbox" role="switch"></div>
+<div class="alertRow"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 8-8H4m4-3L4 4l4 3M12 8v4l3 2"/></svg>
+<div><label for="alert-mark">12-hour mark</label><small>12 hours after the last shot</small></div>
+<input id="alert-mark" type="checkbox" role="switch"></div>
+<div class="alertRow"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 2h18M3 22h18M6 2v4c0 3 6 5 6 6s-6 3-6 6v4M18 2v4c0 3-6 5-6 6s6 3 6 6v4M7 19h10"/></svg>
+<div><label for="alert-late">No shot logged</label><select id="time-late" aria-label="No shot logged timing"><option value="15">15 min after 12h</option><option value="30">30 min after 12h</option><option value="60">60 min after 12h</option></select></div>
+<input id="alert-late" type="checkbox" role="switch"></div>
+<p class="small">Timing follows the last recorded injection. A logged skip pauses shot and mid-cycle reminders until the next injection is recorded.</p>
+<h3>Other reminders</h3>
+<div class="alertRow"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12ZM8.5 14q0 3 3 3.5"/></svg>
+<div><label for="alert-mid">Mid-cycle glucose</label><select id="time-mid" aria-label="Mid-cycle glucose timing"><option value="3">At +3 hours</option><option value="4">At +4 hours</option><option value="5">At +5 hours</option><option value="6">At +6 hours</option><option value="7">At +7 hours</option></select></div>
+<input id="alert-mid" type="checkbox" role="switch"></div>
+<div class="alertRow"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 2h8v4H8ZM9 6v2l-2 2v10q0 2 2 2h6q2 0 2-2v-10l-2-2V6M7 12h10M7 18h10M10 15h4"/></svg>
+<div><label for="alert-vial">Vial age</label><select id="time-vial" aria-label="Vial age timing"><option value="28">28 days after opening</option><option value="30">30 days after opening</option><option value="60">60 days after opening</option><option value="90">90 days after opening</option></select></div>
+<input id="alert-vial" type="checkbox" role="switch"></div>
+</fieldset>
+<p class="small">Reminders may appear on your lock screen and can be delayed or missed. Check the log independently.</p>
+<button class="primary" id="alertSave">Save changes</button>
+<button class="cancel" id="alertTest">Send test notification</button>
+</dialog><p id="offline" role="status" hidden>Sheet unavailable. Open Settings to refresh.</p>
 <button type="button" id="updateNotice" hidden>App update available · Review in Settings</button>
 <section id="log" hidden>
 <section id="shotTiming" aria-label="Recorded shot timing" hidden>
