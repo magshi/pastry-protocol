@@ -1,5 +1,7 @@
 # Pastry Protocol
 
+Read the [security standard and recovery plan](SECURITY.md) before changing or releasing this project. A source upload immediately changes the code used by installed triggers.
+
 *Critical care infrastructure for one very important cat.*
 
 Use Siri or the private iPhone web app to log Croissant’s care. Both clients use the same Google Apps Script and annual Google Sheet. The sheet holds the records.
@@ -138,7 +140,7 @@ Use this repository as the source of truth. GitHub merges do not publish either 
 
 ### One-time Mac setup
 
-Use Node.js 22+ and the existing Google account. [Enable the Apps Script API](https://script.google.com/home/usersettings). In a current checkout on main run `npm ci && npm run clasp:setup`.
+Use Node.js 22+ and the existing Google account. [Enable the Apps Script API](https://script.google.com/home/usersettings). In a current checkout on main run `npm ci --ignore-scripts && npm run clasp:setup`.
 
 1. Paste the Script ID from Apps Script → Project Settings into Terminal.
 2. Sign in to Google in the browser that opens. The temporary login manifest requests Apps Script project, deployment, web app deployment and email access. It is never pushed.
@@ -148,11 +150,11 @@ Setup checks that the numbered deployment and Google editor match the local Code
 
 ### Release an approved backend change
 
-From clean main run `git pull --ff-only && npm run clasp:release`. Refresh dependencies with `npm ci` if the lockfile changed. Frontend-only changes require no Apps Script release.
+From clean main run `git pull --ff-only && npm run clasp:release`. Refresh dependencies with `npm ci --ignore-scripts` if the lockfile changed. Frontend-only changes require no Apps Script release.
 
-The command checks main against origin, runs tests and skips unchanged code. It compares the editor to the deployed version, checks the previous code against Git history and stages only Code.gs and the existing Google manifest in a private temporary folder. A push replaces the project contents. Avoid editing Google during release. The command verifies the upload and numbered version before updating the same deployment. It never edits Script Properties, the sheet, or shortcuts.
+The command checks main against origin, runs the full offline verification gate and skips unchanged code. It compares the editor to the deployed version, checks the previous code against Git history and stages only Code.gs and the existing Google manifest in a private temporary folder. A push replaces the project contents. Avoid editing Google during release. The command verifies the upload and numbered version before updating the same deployment. It never edits Script Properties, the sheet, or shortcuts.
 
-If interrupted after upload, compare the Google editor with the previous deployed version before retrying. Unpublished edits, additional files and manifest changes stop the release. Review those manually. For rollback use Manage deployments → Edit on the same deployment and select the previous numbered version. After release check Diagnostics and the Siri last glucose shortcut. Never submit a test dose.
+If interrupted after upload, compare the Google editor with the previous deployed version before retrying. Unpublished edits, additional files and manifest changes stop the release. Review those manually. For rollback first follow SECURITY.md to handle the trigger and editor source. Then use Manage deployments → Edit on the same deployment and select the previous numbered version. After release check Diagnostics and the Siri last glucose shortcut. Never submit a test dose.
 
 ## Reviewing recent care
 
@@ -200,4 +202,4 @@ Review each section and uncheck **Include sheet remarks** to omit free text thro
 
 The five-minute timer reads the sheet only while enrolled. It follows the recorded injection time, including late shots. Skips and uncertain times suspend shot and mid-cycle alerts. Vial age uses the opening banner and fires from 9 am in the configured zone on the selected day. Delivery is best effort. Clock delays, service limits or stale records can cause missed or outdated alerts. Events are reserved before sending and have no automatic retry. Verify the log independently. Messages may appear on a locked screen and never recommend a dose.
 
-Keep REMINDER_SEED and REMINDER_DEVICE private. These Script Properties hold key material, the push subscription, preferences and delivery state. The Worker initializes the seed with Web Crypto. Apps Script sends encrypted Web Push directly to the browser’s service. No extra hosting or runtime npm install is needed. To reproduce the bundled Web Push primitives and licenses after source changes, run `cd push && npm ci && node build.mjs` and review Code.gs. The normal release still uploads only Code.gs and the preserved manifest.
+Keep REMINDER_SEED and REMINDER_DEVICE private. These Script Properties hold key material, the push subscription, preferences and delivery state. The Worker initializes the seed with Web Crypto. Apps Script sends encrypted Web Push directly to the browser’s service. No extra hosting or runtime npm install is needed. To reproduce the bundled Web Push primitives and licenses after source changes, run `cd push && npm ci --ignore-scripts && node build.mjs` and review Code.gs. The normal release still uploads only Code.gs and the preserved manifest.

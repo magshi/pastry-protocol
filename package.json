@@ -8,11 +8,9 @@
     "clasp:release": "node scripts/clasp-release.cjs release",
     "clasp:login": "clasp login",
     "clasp:status": "clasp show-file-status",
-    "clasp:push": "npm test && clasp push",
     "clasp:deployments": "clasp list-deployments",
     "clasp:versions": "clasp list-versions",
-    "clasp:deploy": "node scripts/redeploy.cjs",
-    "verify": "node scripts/check-secrets.cjs && npm test && node scripts/check-build.cjs"
+    "verify": "node scripts/check-secrets.cjs && node scripts/check-security.cjs && npm test && node scripts/check-build.cjs"
   },
   "devDependencies": {
     "@google/clasp": "3.4.1"

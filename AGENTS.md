@@ -2,6 +2,10 @@
 
 This guide applies to the whole repository. Croissant is a female senior cat. Her caregiver uses an iPhone and Siri for fast, accurate diabetes record keeping. An incorrect or stale record can affect real care decisions.
 
+## Standing security review
+
+Apply [SECURITY.md](SECURITY.md) automatically on every task. Before changing code, identify affected permissions, trust boundaries, sensitive data and failure modes. Review the diff, use synthetic regression tests and run the required checks before merge. Include a concise security impact and evidence in each PR and release report, even when the user did not ask. Distinguish verified controls from unknown account settings. Stop and escalate exposures, failed gates, unresolved high-risk changes and unapproved access changes. Never put deployment credentials in CI or automate production access without explicit owner approval. Treat any Apps Script push as live for triggers.
+
 ## Start here
 
 - Read README.md, check git status and inspect the relevant implementation and tests. Preserve unrelated edits. Keep changes focused and use reviewable PRs.
