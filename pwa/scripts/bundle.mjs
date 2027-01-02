@@ -21,7 +21,7 @@ export function bundle() {
     images, html:read('client/index.html').trimEnd(), css:read('client/style.css'),
     sw:read('client/sw.js'), manifest:read('client/manifest.webmanifest'),
     js:'"use strict";\n'+clientSource('period','session','themes','api','cycles','summary',
-      'reads','report','history','cache','timeline','dashboard','recovery','forms','lifecycle','updates','notifications','main')
+      'reads','report','history','cache','timeline','dashboard','recovery','backdate','forms','lifecycle','updates','notifications','main')
   };
   // Version the exact deployed client, including artwork, without private configuration.
   const build=createHash('sha256').update(JSON.stringify(resources)).digest('hex').slice(0,16);

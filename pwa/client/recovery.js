@@ -51,7 +51,7 @@ async function submitOnce(action,value,extra,day){
  persistWarnings();
  let result;
  try{
-  result=await request(action,value,config,extra);
+  result=await request(extra?.occurred_at?"backdate":action,value,config,extra);
  }catch{
   // A dropped response cannot establish whether Google wrote the entry.
  }

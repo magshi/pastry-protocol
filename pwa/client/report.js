@@ -167,7 +167,7 @@ function vetPreview(source){
  const chart=element("div",undefined,"vetScroll");
  chart.append(vetPlot(days));
  details.append(element("h3","Glucose · mg/dL"),element("p","●  Pre-shot      ○  Mid-cycle","vetKey"),chart,
-  element("p","Tests in cycle order within sheet dates. Overnight tests stay with the PM cycle. Logged times may differ from test times. Est. uses shot time."),
+  element("p","Tests in cycle order within sheet dates. Overnight tests stay with the PM cycle. Times reflect entered measurements or the time logged. Est. uses shot time."),
   element("h3","Notes for the visit"),element("p","No notes included.","vetEmpty"));
  for(const day of days){
   const raw=source.find(d=>d.date===day.date);

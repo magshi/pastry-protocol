@@ -302,3 +302,11 @@ dialog button,.latest button{min-height:46px}
 .alertRow input:checked:before{transform:translateX(19px);background:var(--paper)}
 #alertStatus:empty{display:none}
 #alerts button:not(#alertClose){margin-top:10px}
+
+#earlierOpen,#earlierChoices button{width:100%;display:flex;align-items:center;justify-content:space-between;min-height:46px;border-bottom:var(--rule)}
+#earlierOpen{font-size:1.15rem}
+#earlierChoices{margin-top:12px}
+.entryTime{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;margin:0 0 6px}
+.entryTime button{font-size:1.04rem}
+.entryTime input{width:100%;min-width:0;max-width:100%;color:var(--ink);border:var(--rule);border-radius:10px;background:var(--paper);font-size:1rem;min-height:46px;padding:8px}
+.entryTime input::-webkit-date-and-time-value{text-align:left}
