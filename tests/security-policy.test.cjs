@@ -27,6 +27,8 @@ test('common private exports and synthetic credential markers are caught',()=>{
    assert.equal(sensitive(file,''),true);
  for(const prefix of ['ya29.','1//','GOCSPX-','https://web.push.apple.com/','REMINDER_SEED="','refresh_token="'])
    assert.equal(sensitive('fixture',prefix+'x'.repeat(40)+'"'),true);
+ assert.equal(sensitive('asset.js','A'.repeat(40)+'1//'+'B'.repeat(40)),false);
+ assert.equal(sensitive('fixture','token: '+'1//'+'B'.repeat(40)),true);
  assert.equal(sensitive('guide.md','Configure REMINDER_SEED in Script Properties.'),false);
 });
 test('full advisory checks block the backlog and PR checks reject new advisories or versions',()=>{

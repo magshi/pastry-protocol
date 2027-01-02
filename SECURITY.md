@@ -37,6 +37,7 @@ This is a personal care log. An incorrect injection record, an unauthorized read
 2. With owner approval, contain the affected access first. Revoke suspected grants or keys at the issuer, remove unintended sharing and disable affected deployments or timers. Reconnect only the intended clients. Removing a file or deleting a commit does not revoke credentials.
 3. For Apps Script, inspect **both** editor HEAD and the active numbered deployment. If HEAD is suspect, pause the trigger before restoring reviewed source and manifest. Restore the prior numbered version on the existing deployment, verify both surfaces and only then re-enable the timer. Reverting only the deployment leaves triggers on HEAD. Restore a compatible private Site revision and verify access and secret bindings separately.
 4. Reconcile sheet changes with independent care records, preserving valid later entries. Verify with read-only dashboard diagnostics, a shortcut read and the timer execution history. Use the opt-in test notification only with permission. Record the cause and add a regression check before resuming.
+
 ## Private release checklist
 
 Run `npm run verify` from a Git checkout with Node 22+ and Bash. No installation, Google login or private hosting file is needed. This checks tracked worktree files, runs mock tests and builds an isolated example artifact. For an authorized release, record the reviewed Git commit, deployed Apps Script version and Sites release privately.
@@ -45,7 +46,7 @@ Before publishing source, fetch every branch and tag into a complete clone and r
 
 Only install clasp for deployment. Use `npm ci --ignore-scripts` and review `npm audit` before signing in. The lockfile pins the CLI dependency tree. Review advisories and test updates in a separate checkout. Never use automatic forced downgrades on a release checkout.
 
-## Recovery rehearsal
+### Recovery rehearsal
 
 Before a release or year change, make a dated private copy of the spreadsheet in a restricted Drive folder. Check its sharing, formulas, cell notes and latest entries. Keep a separate copy of the deployed source and a private inventory of configuration names. Avoid exporting credentials. Verify the new annual tab has the expected headers, one row for January 1 and the correct spreadsheet timezone. Retain the previous tab for overnight readings.
 
