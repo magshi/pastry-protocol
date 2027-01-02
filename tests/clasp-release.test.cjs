@@ -1,6 +1,6 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {release,onlyProjectFiles,select} = require('../scripts/clasp-release.cjs');
+const {release,onlyProjectFiles,select,claspFailure} = require('../scripts/clasp-release.cjs');
 const deploymentId = 'd'.repeat(30);
 const target = {deploymentId};
 const old = "const SCRIPT_RELEASE = '2.2.0';";
@@ -99,5 +99,24 @@ test('a starter added only in the editor still counts as unpublished',()=>{
   const api=fake();
   api.pull=n=>n?api.live:{...api.live,code:starter+old};
   assert.throws(()=>release(target,old,api,true),/unpublished/);
+  assert.deepEqual(api.writes,[]);
+});
+
+test('clasp reports the original multiline Google diagnostic and source location',()=>{
+  const detail = 'Syntax error: Unexpected token: ILLEGAL\nLine 829, file Code.gs';
+  assert.equal(claspFailure('push',{stderr:'\n'+detail+'\n'}),'clasp push failed.\n'+detail);
+});
+test('failure output excludes credentials, deployment URLs and captured stdout',()=>{
+  const stderr = '403 Forbidden\nBearer private-value\nrefresh_token=private-value\nhttps://example.org/private-value\n'+'x'.repeat(50);
+  const message = claspFailure('pull',{stderr,stdout:'private-output'});
+  assert.match(message,/403 Forbidden/);
+  assert.doesNotMatch(message,/private|https|x{30}/);
+  assert.match(claspFailure('push',{error:{message:'spawn ENOENT'}}),/ENOENT/);
+  assert.match(claspFailure('push',{stderr:'',stdout:'private-output'}),/No diagnostic output/);
+});
+test('a failed upload never creates a version or updates the deployment',()=>{
+  const api=fake();
+  api.push=()=>{throw new Error(claspFailure('push',{stderr:'Rejected at line 42'}))};
+  assert.throws(()=>release(target,next,api),/Rejected at line 42/);
   assert.deepEqual(api.writes,[]);
 });

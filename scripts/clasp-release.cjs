@@ -13,11 +13,28 @@ const clean = s => s.replace(/\r\n/g,'\n').trimEnd();
 const read = file => fs.readFileSync(file,'utf8');
 const check = (ok, message) => { if (!ok) throw new Error(message); };
 const valid = id => typeof id === 'string' && /^[\w-]{20,200}$/.test(id);
+function claspFailure(operation,result) {
+  // clasp writes CLI errors to stderr even in JSON mode. Never dump stdout
+  // (deployment data), the command arguments, or the full process result.
+  const detail = result.stderr?.trim() || result.error?.message || result.signal;
+  const reason = detail
+    ?.replace(/\x1b\[[0-9;]*m/g,'')
+    .replace(/https?:\/\/\S+/gi,'[URL]')
+    .replace(/\bBearer\s+\S+/gi,'Bearer [redacted]')
+    .replace(/(["']?(?:access_token|refresh_token|id_token|client_secret|authorization|api_token|pwa_token|siri_token|code_verifier)["']?\s*[:=]\s*)["']?[^"'\s,}]+["']?/gi,'$1[redacted]')
+    .replace(/[\w.-]{30,}/g,'[redacted]')
+    .slice(0,2000);
+  return 'clasp '+operation+' failed.'+(reason ? '\n'+reason : ' No diagnostic output. Check the Apps Script API, account and project.');
+}
 function run(cmd,args,cwd,interactive=false) {
   const result = spawnSync(cmd,args,{cwd,encoding:'utf8',stdio:interactive?'inherit':'pipe'});
-  check(result.status===0, cmd===executable
-    ? 'clasp '+args.find(a=>['push','pull','login','list-deployments','create-version','update-deployment','show-file-status'].includes(a))+' failed. Check the Apps Script API, account and project in Google before retrying.'
-    : cmd+' failed. Check the checkout and installed dependencies.');
+  if (result.status!==0) {
+    if (cmd===executable) {
+      const operation = args.find(a=>['push','pull','login','list-deployments','create-version','update-deployment','show-file-status'].includes(a));
+      throw new Error(claspFailure(operation,result));
+    }
+    throw new Error(cmd+' failed. Check the checkout and installed dependencies.');
+  }
   return result.stdout?.trim();
 }
 const git = (...args) => run('git',args,root);
@@ -133,7 +150,7 @@ async function main() {
     console.log(release(target,code,client(target.scriptId)));
   }
 }
-module.exports = {release,onlyProjectFiles,select};
+module.exports = {release,onlyProjectFiles,select,claspFailure};
 if (require.main===module) main().catch(err=>{
   console.error(err instanceof SyntaxError?'Invalid JSON from clasp or local settings. Check the installation.':err.message);
   process.exitCode=1;
