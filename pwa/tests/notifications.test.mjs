@@ -28,11 +28,22 @@ test('notifications require owner and current scope, ignore user seed and projec
 test('push shows a visible alert, avoids expired details and opens the log',async()=>{
  const events={},shown=[];
  let opened;
- const self={addEventListener:(k,f)=>events[k]=f,registration:{showNotification:(title,data)=>shown.push(data.body)},
+ const self={addEventListener:(k,f)=>events[k]=f,registration:{showNotification:(title,data)=>shown.push([title,data.body])},
    clients:{matchAll:async()=>[],openWindow:url=>opened=url}};
  vm.runInNewContext(clientSource('sw'),{self});
- for(const expires of [Date.now()+60000,0])events.push({data:{json:()=>({body:'Example',expires})},waitUntil(){}});
- assert.deepEqual(shown,['Example','Open Croissant to check the latest log.']);
+ const push=(kind,body,expires=Date.now()+60000)=>events.push({data:{json:()=>({kind,body,expires})},waitUntil(){}});
+ for(const [kind,title] of Object.entries({before:'Upcoming shot',mark:'12-hour mark',late:'No shot logged',vial:'Vial age',unknown:'Care reminder'})){
+   push(kind,'Example');
+   assert.deepEqual(shown.pop(),[title,'Example']);
+ }
+ push('test','Test notification. Reminders are connected.');
+ push('mid','Mid-cycle glucose reminder · +6 hours.');
+ push('late','Expired',0);
+ assert.deepEqual(shown,[
+   ['Test notification','Reminders are connected.'],
+   ['Mid-cycle glucose','+6 hours.'],
+   ['Care reminder','Open Croissant to check the latest log.']
+ ]);
  let task;
  events.notificationclick({notification:{close(){}},waitUntil:p=>task=p});
  await task;
