@@ -1,0 +1,10 @@
+import { p256 } from '@noble/curves/p256';
+import { sha256 } from '@noble/hashes/sha256';
+import { hkdf } from '@noble/hashes/hkdf';
+import { gcm } from '@noble/ciphers/aes';
+export const derive = (secret,salt,info,size)=>hkdf(sha256,secret,salt,info,size);
+export const key = seed=>p256.utils.randomSecretKey(seed);
+export const point = secret=>p256.getPublicKey(secret,false);
+export const share = (secret,publicKey)=>p256.getSharedSecret(secret,publicKey,false).slice(1,33);
+export const sign = (data,secret)=>p256.sign(sha256(data),secret).toCompactRawBytes();
+export const encrypt = (key,nonce,data)=>gcm(key,nonce).encrypt(data);

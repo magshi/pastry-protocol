@@ -6,7 +6,7 @@ function setBusy(on){
  }else if(!on&&typeof offerUpdate==="function"&&availableBuild){
    queueMicrotask(()=>offerUpdate());
  }
- busy=on;document.body?.classList.toggle("syncing",on);document.querySelectorAll("button").forEach(b=>{if(b.id!=="settingsBtn"&&b.id!=="done"&&!b.closest(".weekChart")&&!b.closest("#confirm,#midConfirm"))b.disabled=on})}
+ busy=on;document.body?.classList.toggle("syncing",on);document.querySelectorAll("button").forEach(b=>{if(b.id!=="settingsBtn"&&b.id!=="done"&&!b.closest(".weekChart")&&!b.closest("#confirm,#midConfirm,#alerts"))b.disabled=on})}
 async function request(action,value,cfg=config,extra={},deadline=Infinity){
  if(!cfg)throw Error("Sheet connection unavailable.");
  if(!navigator.onLine)throw Error("Offline. Nothing was sent.");

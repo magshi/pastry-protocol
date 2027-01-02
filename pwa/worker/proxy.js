@@ -39,16 +39,32 @@ async function handleLog(request,env,measure){
       success:!!saved,message:saved?"Connected":"Setup required"
     });
     if(!saved)return err("No connection for this account.",409);
-    if((writes.has(p.action)||p.scope!==undefined)&&p.scope!==saved.scope)
+    if((writes.has(p.action)||p.action==="notifications"||p.scope!==undefined)&&p.scope!==saved.scope)
       return err("The connection changed. Reload the app and check the sheet.",409);
     p={...p,...saved};
   }catch{return err("Connection unavailable. Try refreshing.",503)}
   const url=endpoint(p.endpoint);if(!url||typeof p.token!=="string"||p.token.length===0||p.token.length>512)return err("Invalid connection.");
-  if(!writes.has(p.action)&&!reads.has(p.action))return err("Unknown action.");
+  if(p.action!=="notifications"&&!writes.has(p.action)&&!reads.has(p.action))return err("Unknown action.");
   if(p.action==="remarks"){
     if(typeof p.value!=="string"||!p.value.trim()||p.value.trim().length>2000)return err("Remark must contain 1 to 2000 characters.");
   }else if(writes.has(p.action)&&(!Number.isFinite(p.value)||p.value<=0||((p.action.endsWith("preshot")||p.action==="mid_cycle")&&!Number.isSafeInteger(p.value))))return err("Invalid reading or dose.");
   const payload={token:p.token,action:p.action,...(writes.has(p.action)?{value:p.action==="remarks"?p.value.trim():p.value}:{})};
+  if(p.action==="notifications"){
+    if(!env.PWA_TOKEN||!["status","enable","disable","test"].includes(p.operation))return err("Notifications unavailable.");
+    payload.operation=p.operation;
+    if(typeof p.receiver==="string")payload.receiver=p.receiver;
+    if(p.operation==="status"){
+      const bytes=crypto.getRandomValues(new Uint8Array(64));
+      payload.seed=btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
+    }
+    if(p.operation==="enable"){
+      payload.subscription=p.subscription;
+      payload.publicKey=p.publicKey;
+      payload.settings=p.settings;
+      payload.replace=p.replace===true;
+    }
+    if(p.operation==="disable")payload.allDevices=p.allDevices===true;
+  }
   if(p.action==="today")payload.summary=true;
   if(p.action==="care_week"&&p.report===true)payload.report=true;
   if(p.action==="care_week"&&[14,30].includes(p.days))payload.days=p.days;
@@ -79,6 +95,17 @@ async function handleLog(request,env,measure){
     if(!upstream.ok)return err("Google did not return a successful response. Check the sheet before retrying.",502);
     const r=await measure("body",()=>upstream.json());if(typeof r.success!=="boolean"||typeof r.message!=="string")return err("Unexpected Apps Script response. Check the sheet before retrying.",502);
     const result={success:r.success,message:r.message.slice(0,2000),already_recorded:r.already_recorded===true};
+    if(p.action==="notifications"&&p.operation==="status"&&r.success){
+      if(!/^B[A-Za-z0-9_-]{86}$/.test(r.publicKey))return err("Invalid notification configuration.",502);
+      result.publicKey=r.publicKey;
+      result.enabled=r.enabled===true;
+      result.other=r.other===true;
+      result.delivery=r.delivery==="failed"?"failed":"";
+      if(result.enabled){
+        const {before,mark,late,mid,vial}=r.settings;
+        result.settings={before,mark,late,mid,vial};
+      }
+    }
     if(p.action==="mid_cycle"&&p.stage==="preview"&&r.success){
       if(!validPreview(r))return err("Apps Script returned an invalid mid-cycle preview. Nothing was committed.",502);
       result.measured_at=r.measured_at;result.confirmation=r.confirmation;
