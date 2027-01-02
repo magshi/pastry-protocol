@@ -27,7 +27,7 @@ function showCycles(r,state="loading"){
      out.append(element("strong","Check sheet","uncertain"));
    }
    if(occupied&&state==="stale")out.append(element("small","Saved view"));
-   const f=document.querySelector('[data-action="'+k+(j?'_insulin':'_preshot')+'"]');if(state==="stale"||(occupied&&verified))f.closest?.("dialog")?.close()
+   const f=document.querySelector('[data-action="'+k+(j?'_insulin':'_preshot')+'"]');if(!f?.dataset?.earlier&&(state==="stale"||(occupied&&verified)))f.closest?.("dialog")?.close()
  }
  }
  }

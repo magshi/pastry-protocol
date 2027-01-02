@@ -1,11 +1,13 @@
-function toggleForm(dialog,f){
+function toggleForm(dialog,f,earlier=false){
   if(busy||needsReview(f.dataset.action))return;
   f.querySelector(".status").textContent="";
   f.dataset.openedDay=clockDay();
+  f.prepareTime?.(earlier);
   dialog.showModal();
   f.querySelector("input,textarea").focus();
  }
 function bind(btn,f,title){
+ addEntryTime(f);
  const dialog=element("dialog",undefined,"sheet");
  const cancel=element("button","Cancel","cancel");
  cancel.type="button";
@@ -18,6 +20,8 @@ function bind(btn,f,title){
  dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
  dialog.addEventListener("close",()=>{
   if(f.dataset.action!=="remarks")f.reset();
+  if(f.dataset.earlier&&f.dataset.action==="remarks")f.querySelector("textarea").value="";
+  f.prepareTime(false);
  });
 }
 for(const [i,k] of ["am","pm"].entries()){
@@ -39,6 +43,7 @@ for(const [action,id,title] of [["mid_cycle","openmid","Mid-cycle glucose"],["re
  bind($(id),form,title);
  if(action==="remarks")form.closest("dialog").classList.add("remarks");
 }
+bindEarlierEntries();
 $("retry").addEventListener("click",refresh);
 const sheetLink=document.querySelector(".sheet-link");
 if(sheetLink)for(const id of ["sheetSlot","checkLink"])$(id).append(sheetLink.cloneNode(true));
@@ -52,7 +57,7 @@ for(const btn of document.querySelectorAll("#topics button")){
   input.focus();
  };
 }
-function confirmDose(cycle,value){return new Promise(resolve=>{const d=$("confirm");$("confirmText").textContent="Record "+value+" units of "+cycle+" insulin, given now?";d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal()})}
+function confirmDose(cycle,value,when){return new Promise(resolve=>{const d=$("confirm");$("confirmText").textContent="Record "+value+" units of "+cycle+" insulin, given "+(when||"now")+"?";d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal()})}
 function confirmMid(message){return new Promise(resolve=>{const d=$("midConfirm");$("midConfirmText").textContent=message;d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="confirm"),{once:true});d.showModal()})}
 $("midCancel").addEventListener("click",()=>$("midConfirm").close("cancel"));
 $("midSave").addEventListener("click",()=>$("midConfirm").close("confirm"));
@@ -67,24 +72,35 @@ document.querySelectorAll(".entry").forEach(form=>form.addEventListener("submit"
  }
  if(remark){if(!raw||raw.length>2000){setStatus(status,"Enter a remark of 1–2,000 characters.",false);return}}
  else if(!(insulin?/^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/:/^[0-9]+$/).test(raw)||!Number.isFinite(value)||value<=0||(!insulin&&!Number.isSafeInteger(value))){setStatus(status,"Enter a valid positive "+(insulin?"dose.":"whole-number glucose reading."),false);return}
- $("receipt").textContent="";setBusy(true);input.disabled=true;
+ const picker=form.querySelector('[type="datetime-local"]');
+ let past=null;
+ if(form.dataset.earlier){
+   try{past=earlierEntry(action,picker.value)}
+   catch(err){setStatus(status,err.message,false);return}
+   const version=$("diagVersion").textContent.match(/^v(\d+)\.(\d+)\./);
+   if(!version||(+version[1]<2||(+version[1]===2&&+version[2]<5))){
+     setStatus(status,"Backdating requires Apps Script 2.5.0 or later. Update and refresh first.",false);return;
+   }
+ }
+ const when=past?past.event_date+" at "+clockLabel(journalClock(Date.now()).pacific(Date.parse(past.occurred_at)).at)+" PT":"";
+ $("receipt").textContent="";setBusy(true);input.disabled=picker.disabled=true;
  try{
-  if(insulin&&!(await confirmDose(cycle,value)))return;
+  if(insulin&&!(await confirmDose(cycle,value,when)))return;
   if(!mid&&clockDay()!==entryDay){setStatus(status,"The date changed. Review the entry and try again.",false);return}
   let r;
-  const save=extra=>submitOnce(action,value,extra,entryDay);
+  const save=extra=>submitOnce(action,value,{...past,...extra},past?.event_date||entryDay);
   if(mid){
    setStatus(status,"Finding the right cycle…",true);
    let preview;
-   try{preview=await request(action,value,config,{stage:"preview"})}
+   try{preview=await request(past?"backdate":action,value,config,{...past,stage:"preview"})}
    catch{setStatus(status,"Couldn’t load the preview. No reading was submitted.",false);return}
    if(!preview.success){setStatus(status,preview.message,false);return}
    if(typeof preview.measured_at!=="string"||typeof preview.confirmation!=="string"){setStatus(status,"The script did not return a valid preview. Nothing was committed.",false);return}
    if(!(await confirmMid(preview.message))){setStatus(status,"Canceled. No reading saved.",true);return}
    setStatus(status,"Saving…",true);
-   resetHistoryReads();clearWeek();invalidate();r=await save({stage:"commit",measured_at:preview.measured_at,confirmation:preview.confirmation});
+   resetHistoryReads();clearWeek();invalidate();r=await save({stage:"commit",measured_at:preview.measured_at,confirmation:preview.confirmation,...(past?{preview_at:preview.preview_at}:{})});
   }else{resetHistoryReads();clearWeek();setStatus(status,"Saving…",true);if(remark){
-    if(!pendingRemark||pendingRemark.value!==value||pendingRemark.day!==entryDay)pendingRemark={value,day:entryDay,id:crypto.randomUUID()};
+    if(!pendingRemark||pendingRemark.value!==value||pendingRemark.day!==entryDay||pendingRemark.at!==past?.occurred_at)pendingRemark={value,day:entryDay,at:past?.occurred_at,id:crypto.randomUUID()};
     r=await save({request_id:pendingRemark.id,expected_date:entryDay});
     if(!r||r.success)pendingRemark=null;
    }else {
@@ -98,6 +114,7 @@ document.querySelectorAll(".entry").forEach(form=>form.addEventListener("submit"
    return;
   }
   if(remark&&!r.success&&/^Unknown action/i.test(r.message)){setStatus(status,"Update Apps Script to enable remarks.",false);return}
+  if(past&&r.success)r.message+=" · "+when;
   setStatus(status,r.success||r.already_recorded||r.message.startsWith("Not saved")?r.message:"Not saved. "+r.message,r.success);
   if(r.success||(!remark&&r.already_recorded)){
    setStatus($("receipt"),r.message,r.success);
@@ -111,5 +128,5 @@ document.querySelectorAll(".entry").forEach(form=>form.addEventListener("submit"
    }
   }
  }catch(e){setStatus(status,e.message,false)}
- finally{input.disabled=false;setBusy(false);if($("week").open&&!$("weekState").textContent&&!$("weekData").childElementCount)loadWeek()}
+ finally{input.disabled=picker.disabled=false;setBusy(false);if($("week").open&&!$("weekState").textContent&&!$("weekData").childElementCount)loadWeek()}
 }));

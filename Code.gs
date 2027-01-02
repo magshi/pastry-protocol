@@ -14,12 +14,12 @@ function timezone() {
   return configuredZone;
 }
 // Bump for each Code.gs release. Independent of Google's deployment number.
-const SCRIPT_RELEASE = '2.4.0';
+const SCRIPT_RELEASE = '2.5.0';
 const HEADER = 6;
 const FIRST = 7;
 const CYCLES = { am: { bg: 2, dose: 3, time: 4 }, pm: { bg: 16, dose: 17, time: 18 } };
 
-const ACTIONS = ['am_preshot','pm_preshot','am_insulin','pm_insulin','am_skip','pm_skip','mid_cycle','remarks','last_glucose','last_insulin','today','care_week','notifications'];
+const ACTIONS = ['am_preshot','pm_preshot','am_insulin','pm_insulin','am_skip','pm_skip','mid_cycle','remarks','last_glucose','last_insulin','today','care_week','notifications','backdate'];
 function clientFor(token, props) {
   if (typeof token !== 'string' || !token.trim()) return '';
   for (const [name,key] of [['pwa','PWA_TOKEN'],['siri','SIRI_TOKEN'],['legacy','API_TOKEN']]) {
@@ -105,7 +105,13 @@ function handleRequest(e, audit) {
     const client=clientFor(p.token,props), secret=p.token;
     if (!client) return reply(false,'Unauthorized request.');
     if (!ACTIONS.includes(p.action)) return reply(false,'Unknown action.');
-    const action = p.action;
+    // An old deployment must reject this envelope instead of recording at receipt time.
+    const historical=p.action==='backdate';
+    const action=historical?p.entry:p.action;
+    if(historical){
+      const allowed=client==='pwa' ? ['am_insulin','pm_insulin','am_preshot','pm_preshot','mid_cycle','remarks'] : ['am_skip','pm_skip'];
+      if(!allowed.includes(action))return reply(false,'Not saved. Unsupported historical entry.');
+    }else if(p.occurred_at!==undefined)return reply(false,'Not saved. Use the backdate action.');
     const mark = step => { stage=step; audit(client,action,step); };
     mark('authorized');
     // Only these actions may proceed without exclusive spreadsheet access.
@@ -128,26 +134,34 @@ function handleRequest(e, audit) {
     }
     mark('open');
     const ss = SpreadsheetApp.openById(spreadsheetId());
-    const now = new Date();
+    const received = new Date();
+    const now = historical ? eventInstant_(p,received,action) : received;
     const today = day(now);
+    const when = historical ? 'on '+today : 'today';
     mark(readOnly ? 'read' : 'record');
     // Compare after obtaining the lock. Siri and older Workers omit this field.
-    if (p.expected_date !== undefined && p.expected_date !== today)
+    if (p.expected_date !== undefined && p.expected_date !== day(received))
       return reply(false,'The sheet date changed. Nothing saved. Review the date before logging.');
     if (action === 'care_week' && client === 'pwa') return careWeek(ss, now, p.days, p.report === true);
     if (action === 'last_insulin') return lastInsulin(ss, now);
     if (action === 'last_glucose') return lastGlucose(ss, now);
-    if (action === 'mid_cycle') return midCycle(ss, now, p, secret);
+    if (action === 'mid_cycle') return midCycle(ss, received, p, secret, historical ? now : null);
     if (action === 'today' && p.summary === true) return overview(ss, now);
     if (action === 'today') return todayStatus(findRow(ss,today));
-    if (action === 'remarks') return appendRemark(findRow(ss,today),p.value,now,p.request_id);
+    if (action === 'remarks') return appendRemark(findRow(ss,today),p.value,now,p.request_id,historical?received:null);
     if (!['am_preshot','pm_preshot','am_insulin','pm_insulin','am_skip','pm_skip'].includes(action)) fail('Unknown action.');
-    const row = findRow(ss, today);
+    const row = findRow(ss, today, historical);
     const cycle = action.startsWith('am_') ? 'am' : 'pm';
     const c = CYCLES[cycle];
     const label = cycle.toUpperCase();
+    if(historical && action.endsWith('_preshot')){
+      const clock=row.values[c.time-1];
+      const shot=shotTime(today,clock);
+      if(clock && (!shot || now>shot || !clock.trim().toUpperCase().endsWith(label)))
+        fail('Not saved. Check the pre-shot time against the injection.');
+    }
     if (action === 'am_preshot' || action === 'pm_preshot') {
-      return writeGlucose(row, c.bg, glucose(p.value), `${cycleName(cycle)} pre-shot`, now, 'preshot',ss,today+' '+label);
+      return writeGlucose(row, c.bg, glucose(p.value), `${cycleName(cycle)} pre-shot`, now, 'preshot',ss,today+' '+label,0,'','',null,historical?received:null);
     }
     if (action === 'am_insulin' || action === 'pm_insulin' || action === 'am_skip' || action === 'pm_skip') {
       // Log ONLY after administration, or after deciding to skip.
@@ -162,30 +176,37 @@ function handleRequest(e, audit) {
           : pair.getDisplayValues()[0];
         const same = skip ? /^skip$/i.test(oldDose.trim()) && !oldTime.trim() :
           oldDose.trim() !== '' && Number(oldDose) === dose &&
-          !!shotTime(today,oldTime) && shotTime(today,oldTime)<=now && oldTime.trim().toUpperCase().endsWith(label);
+          !!shotTime(today,oldTime) && (historical?+shotTime(today,oldTime)===+now:shotTime(today,oldTime)<=now) && oldTime.trim().toUpperCase().endsWith(label);
         const existing = oldDose || oldTime ? describeInsulin(oldDose, oldTime) : 'occupied by a formula or hidden value';
-        return reply(false, `${same ? 'Already recorded' : 'Not saved'}: today's ${cycleName(cycle).toLowerCase()} insulin entry is ${existing}. No new entry was made. Check the sheet before changing it.`, {already_recorded: same});
+        return reply(false, `${same ? 'Already recorded' : 'Not saved'}: ${historical?today:"today's"} ${cycleName(cycle).toLowerCase()} insulin entry is ${existing}. No new entry was made. Check the sheet before changing it.`, {already_recorded: same});
       }
       const clock = Utilities.formatDate(now, timezone(), 'h:mm a');
+      if(historical&&!skip){
+        const pre=noteTime(row,c.bg,row.values[c.bg-1],received,'preshot',null,cycle);
+        if(pre && pre.getTime()>now.getTime()+59999)fail('Not saved. The pre-shot time is later than this injection. Check the sheet.');
+      }
+      const auditLine=historical?entryAudit_(now,received):'';
       if (!skip && !clock.endsWith(label)) fail(`It is ${clock}. The ${label} shortcut does not match the current half of the day. Log manually if this is an unusual schedule.`);
       if (row.compact) {
         if(doseClock(priorNote,today,cycle,''))fail('Check the existing shot note before recording insulin.');
-        const note=[priorNote,SHOT_PREFIX+today+' '+label+' '+dose+' U at '+clock].filter(Boolean).join('\n');
+        const note=[priorNote,skip?'':SHOT_PREFIX+today+' '+label+' '+dose+' U at '+clock,auditLine].filter(Boolean).join('\n');
         checkDestination(pair);
         if(!pair.isBlank()||pair.getNote()!==priorNote)fail('Insulin cell changed. Check the sheet.');
         pair.setValue(dose);
-        if(!skip){
+        if(!skip||historical){
           if(pair.getNote()!==priorNote)fail('Shot note changed. Check the Units cell before retrying.');
           pair.setNote(note);
         }
         SpreadsheetApp.flush();
         if(pair.getValue()!==dose || (!skip && doseClock(pair.getNote(),today,cycle,dose)!==clock))
           fail('Insulin save unconfirmed. Check the Units cell and note before retrying.');
-        return reply(true,skip ? `${cycleName(cycle)} insulin marked as skipped today.` :
-          `Recorded ${dose} units for ${cycleName(cycle).toLowerCase()} insulin at ${clock} today.`);
+        return reply(true,skip ? `${cycleName(cycle)} insulin marked as skipped ${when}.` :
+          `Recorded ${dose} units for ${cycleName(cycle).toLowerCase()} insulin at ${clock} ${when}.`);
       }
       checkDestination(pair);
       if(!pair.isBlank())fail('Insulin cells changed. Check the sheet.');
+      const units=historical?row.sheet.getRange(row.number,c.dose):null;
+      const before=units?units.getNote():'';
       if (skip) {
         pair.setValues([['SKIP', '']]);
       } else {
@@ -197,8 +218,9 @@ function handleRequest(e, audit) {
         pair.setValues([[dose, numeric ? minutes / 1440 : "'"+clock]]);
       }
       SpreadsheetApp.flush();
+      if(units)appendAudit_(units,before,auditLine);
       const saved = pair.getDisplayValues()[0];
-      return reply(true, skip ? `${cycleName(cycle)} insulin marked as skipped today.` : `Recorded ${saved[0]} units for ${cycleName(cycle).toLowerCase()} insulin at ${saved[1]} today.`);
+      return reply(true, skip ? `${cycleName(cycle)} insulin marked as skipped ${when}.` : `Recorded ${saved[0]} units for ${cycleName(cycle).toLowerCase()} insulin at ${saved[1]} ${when}.`);
     }
     fail('Unknown action.');
   } catch (err) {
@@ -212,6 +234,30 @@ function handleRequest(e, audit) {
   }
 }
 
+function ambiguousHour_(at){
+  const local=t=>Utilities.formatDate(t,timezone(),'yyyy-MM-dd HH:mm');
+  return [-3600000,3600000].some(delta=>local(new Date(at.getTime()+delta))===local(at));
+}
+function eventInstant_(p,received,action){
+  const at=new Date(p.occurred_at);
+  if(typeof p.occurred_at!=='string'||!Number.isFinite(+at)||at.toISOString()!==p.occurred_at||
+     at.getUTCSeconds()||at.getUTCMilliseconds()||at>received||ambiguousHour_(at))
+    fail('Not saved. Choose an unambiguous past time.');
+  if(timezone()!=='America/Los_Angeles'||day(at)!==p.event_date)
+    fail('Not saved. Verify the Pacific date and time.');
+  if(/^(am|pm)_/.test(action)&&Utilities.formatDate(at,timezone(),'a')!==action.slice(0,2).toUpperCase())
+    fail('Not saved. The time does not match the selected morning or evening entry.');
+  if(action.endsWith('_insulin')&&p.confirmed_at!==p.occurred_at)
+    fail('Not saved. Confirm the actual injection time.');
+  return at;
+}
+function entryAudit_(at,received){
+  return 'Pastry Protocol event: '+at.toISOString()+' recorded '+received.toISOString();
+}
+function appendAudit_(cell,prior,line){
+  if(cell.getNote()!==prior)fail('Entry note changed. Verify the sheet before retrying.');
+  cell.setNote([prior,line].filter(Boolean).join('\n'));
+}
 function day(d) { return Utilities.formatDate(d, timezone(), 'yyyy-MM-dd'); }
 function previousDay(d) {
   const utc = new Date(d + 'T12:00:00Z');
@@ -382,8 +428,8 @@ function checkDestination(range) {
   if(range.isPartOfMerge() || range.getFormulas()[0].some(Boolean))
     fail('Not saved. The destination is merged or contains a formula. Check the sheet.');
 }
-function findRow(ss, date) {
-  const row = rowsForYear(ss, date.slice(0,4)).find(r=>r.date===date);
+function findRow(ss, date, notes=false) {
+  const row = rowsForYear(ss, date.slice(0,4),true,notes).find(r=>r.date===date);
   if (!row) fail(`No row for ${date}. Nothing saved.`);
   return row;
 }
@@ -443,8 +489,9 @@ function readingLog(ss,create=false) {
     fail('Not saved or read. Check the Readings tab headers before continuing.');
   return {sheet,rows:rows.slice(1)};
 }
-function appendReading(log,measured,value,cycle,hour,minutes,type) {
-  log.sheet.appendRow([measured,value,cycle,hour,minutes,type,measured.getTime()]);
+function appendReading(log,measured,value,cycle,hour,minutes,type,received=null) {
+  // Column A is the audit time. The epoch column orders measurements.
+  log.sheet.appendRow([received||measured,value,cycle,hour,minutes,type,measured.getTime()]);
   SpreadsheetApp.flush();
 }
 function withReadings(ss,rows,now) {
@@ -470,7 +517,7 @@ function withReadings(ss,rows,now) {
   }
   return rows;
 }
-function writeGlucose(row,col,value,label,measured,kind,ss,cycle,hour=0,minutes='',detail='',log=null) {
+function writeGlucose(row,col,value,label,measured,kind,ss,cycle,hour=0,minutes='',detail='',log=null,received=null) {
   const cell = row.sheet.getRange(row.number, physicalColumn(row,col));
   checkDestination(cell);
   if (!cell.isBlank()) {
@@ -481,7 +528,7 @@ function writeGlucose(row,col,value,label,measured,kind,ss,cycle,hour=0,minutes=
   const target=log || readingLog(ss,true);
   checkDestination(cell);
   if (!cell.isBlank()) return reply(false,'Not saved. The glucose cell changed. Check the sheet.');
-  const humanNote = detail || `Siri logged: ${Utilities.formatDate(measured,timezone(),'yyyy-MM-dd h:mm a')} local time (logging time, not independently verified measurement time).`;
+  const humanNote = received ? 'Measured '+Utilities.formatDate(measured,timezone(),'yyyy-MM-dd h:mm a')+' local time.\n'+entryAudit_(measured,received) : detail || `Siri logged: ${Utilities.formatDate(measured,timezone(),'yyyy-MM-dd h:mm a')} local time (logging time, not independently verified measurement time).`;
   const prior=cell.getNote();
   const note = [prior, humanNote, readingNote(row,col,value,measured,kind)].filter(Boolean).join('\n');
   cell.setValue(value);
@@ -490,7 +537,7 @@ function writeGlucose(row,col,value,label,measured,kind,ss,cycle,hour=0,minutes=
   SpreadsheetApp.flush();
   // The tabs cannot be committed atomically. Never retry an ambiguous append.
   try {
-    appendReading(target,measured,value,cycle,hour,minutes,'Annual');
+    appendReading(target,measured,value,cycle,hour,minutes,'Annual',received);
   } catch (_) {
     return reply(true,label+' saved in the annual tab. Check Readings because its copy is unconfirmed. Do not log again.');
   }
@@ -648,11 +695,17 @@ function glucoseMessage(x, now) {
   const clock = Utilities.formatDate(time,timezone(),format);
   return `${prefix}, ${x.at ? 'logged at' : 'around'} ${clock} ${dateLabel(day(time),now)}.${x.at ? ageWarning(x.at,now) : ''}`;
 }
-function midTarget(ss, now, measured) {
+function midTarget(ss, now, measured, historical=false, received=now) {
   const today=day(now), yesterday=previousDay(today);
-  const rows=history(ss,now).filter(r=>r.date===today || r.date===yesterday);
-  const list=events(rows,now);
-  const shot=list[0];
+  const rows=history(ss,now,false,historical?2:0).filter(r=>r.date===today || r.date===yesterday);
+  if(historical&&!rows.some(r=>r.date===today))fail('Not saved. Check the sheet row for the measurement date.');
+  const list=events(rows,received);
+  // Look back from the reading. Later injections cannot own this measurement.
+  const shot=historical ? list.find(e=>{
+    if(e.row.date===today&&e.cycle==='pm'&&Utilities.formatDate(measured,timezone(),'a')==='AM')return false;
+    return !e.valid||e.time<=measured;
+  }):list[0];
+  if(historical&&(!shot?.valid||ambiguousHour_(shot.time)))fail('Not saved. Check the injection and any skips before the reading.');
   if (!shot || !shot.valid) fail('No recent complete, non-skipped insulin entry. Check the sheet; mid-cycle reading not saved.');
   const elapsedMs=measured.getTime()-shot.time.getTime();
   if (elapsedMs<0) fail('The reading was logged before the latest recorded shot. Start Mid Cycle again.');
@@ -664,13 +717,16 @@ function midTarget(ss, now, measured) {
 function signature(secret, payload) {
   return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload,secret));
 }
-function midCycle(ss, now, p, secret) {
+function midCycle(ss, now, p, secret, occurred=null) {
   const value=glucose(p.value);
   const commit=p.stage==='commit';
   if (!commit && p.stage!=='preview') fail('Mid Cycle requires a preview and confirmation.');
-  const measured=commit ? new Date(p.measured_at) : now;
-  if (!Number.isFinite(measured.getTime()) || measured>now || now-measured>300000) fail('Mid-cycle confirmation expired. Start again.');
-  const t=midTarget(ss,now,measured);
+  const measured=occurred || (commit ? new Date(p.measured_at) : now);
+  const issued=occurred&&commit ? p.preview_at : now.getTime();
+  if(occurred&&commit&&(p.measured_at!==occurred.toISOString()||!Number.isSafeInteger(issued)||issued>+now||now-issued>300000))
+    fail('Mid-cycle confirmation expired. Start again.');
+  if (!Number.isFinite(measured.getTime()) || measured>now || (!occurred && now-measured>300000)) fail('Mid-cycle confirmation expired. Start again.');
+  const t=midTarget(ss,occurred||now,measured,!!occurred,now);
   const label=`${t.cycle.toUpperCase()} plus ${t.hour}`;
   const h=Math.floor(t.minutes/60), m=t.minutes%60;
   const elapsed=[h?`${h} ${h===1?'hour':'hours'}`:'',m?`${m} ${m===1?'minute':'minutes'}`:''].filter(Boolean).join(' and ') || 'less than a minute';
@@ -684,10 +740,10 @@ function midCycle(ss, now, p, secret) {
   const cycle=t.row.date+' '+t.cycle.toUpperCase();
   const log=readingLog(ss);
   const existing=log ? log.rows.filter(r=>r[2]===cycle && r[3]===t.hour) : [];
-  if (existing.some(r=>r[6]===measured.getTime()))
+  if (existing.some(r=>r[6]===measured.getTime() || (occurred && Math.floor(r[6]/60000)===Math.floor(+measured/60000))))
     return reply(false,'Already recorded. Check Readings. No new reading was saved.',{already_recorded:true});
   const payload=JSON.stringify([stamp,value,t.row.sheet.getSheetId(),t.row.number,physicalColumn(t.row,t.col),t.shot.dose,t.shot.clock,old,existing.length]);
-  const sig=signature(secret, payload);
+  const sig=signature(secret, occurred?JSON.stringify(['backdate',issued,cycle,payload]):payload);
   if (commit && p.confirmation!==sig) {
     if (occupied && +old===value) return reply(false,'Already recorded in this cell. Check both tabs. No new reading saved.',{already_recorded:true});
     fail('The reading or target changed. Check both tabs and start Mid Cycle again.');
@@ -696,18 +752,19 @@ function midCycle(ss, now, p, secret) {
     const question=occupied
       ? label+' already contains '+old+'. Keep it and save '+value+' as a separate test in Readings?'
       : 'Save to '+label+'?';
-    return reply(true,'The reading is '+value+', '+elapsed+' after the '+cycleName(t.cycle).toLowerCase()+' shot. '+question,
-      {measured_at:stamp,confirmation:sig});
+    const context=occurred?'Measured '+Utilities.formatDate(measured,timezone(),'yyyy-MM-dd h:mm a')+' PT. Sheet cycle '+cycle+'. ':'';
+    return reply(true,context+'The reading is '+value+', '+elapsed+' after the '+cycleName(t.cycle).toLowerCase()+' shot. '+question,
+      {measured_at:stamp,confirmation:sig,...(occurred?{preview_at:issued}:{})});
   }
   if (occupied) {
     const target=log || readingLog(ss,true);
     if (cell.getFormula() || cell.getDisplayValue().trim()!==old)
       return reply(false,'The reading or target changed. Check the sheet and start Mid Cycle again.');
-    appendReading(target,measured,value,cycle,t.hour,t.minutes,'Additional');
+    appendReading(target,measured,value,cycle,t.hour,t.minutes,'Additional',occurred?now:null);
     return reply(true,'Saved '+value+' separately in Readings for '+label+' '+dateLabel(t.row.date,now)+'. Kept '+old+' in the annual tab.');
   }
   const note='Reading logged '+Utilities.formatDate(measured,timezone(),'yyyy-MM-dd h:mm a')+' local time, '+elapsed+' after recorded injection ('+t.shot.clock+'). Rounded to +'+t.hour+'.';
-  return writeGlucose(t.row,t.col,value,label,measured,'mid_cycle',ss,cycle,t.hour,t.minutes,note,log);
+  return writeGlucose(t.row,t.col,value,label,measured,'mid_cycle',ss,cycle,t.hour,t.minutes,note,log,occurred?now:null);
 }
 
 // Remarks are ordinary cell text, not Google Sheets cell notes.
@@ -717,7 +774,7 @@ function remarkText(value) {
   if (!text || text.length > 2000) fail('Remark must contain 1 to 2000 characters.');
   return text;
 }
-function appendRemark(row, value, now, requestId) {
+function appendRemark(row, value, now, requestId,received=null) {
   const text = remarkText(value);
   if (requestId !== undefined && (typeof requestId !== 'string' || !/^[a-zA-Z0-9_-]{16,80}$/.test(requestId))) fail('Invalid request ID.');
   const props=PropertiesService.getScriptProperties();
@@ -728,6 +785,7 @@ function appendRemark(row, value, now, requestId) {
   if (cell.getFormula()) fail('The remarks cell contains a formula. Add your remark manually.');
   const existing = cell.getValue();
   if(typeof existing!=='string')fail('Check the non-text remarks cell. Nothing saved.');
+  const prior=received?cell.getNote():'';
   const line = Utilities.formatDate(now, timezone(), 'h:mm a') + ': ' + text;
   // The time prefix prevents dictated text from becoming a formula. Protect
   // existing literal text starting with '=' when rewriting the combined cell.
@@ -739,7 +797,8 @@ function appendRemark(row, value, now, requestId) {
   cell.setValue(combined.startsWith('=') ? "'" + combined : combined);
   SpreadsheetApp.flush();
   if (String(cell.getValue()) !== combined) fail('Could not verify the saved remark. Check the spreadsheet before retrying.');
-  return reply(true, 'Remark saved for today.');
+  if(received)appendAudit_(cell,prior,entryAudit_(now,received));
+  return reply(true, 'Remark saved for '+(received?day(now):'today')+'.');
 }
 
 
@@ -798,7 +857,7 @@ function notificationSettings_(props,p) {
     if(now-(saved.tested||0)<30000)return reply(false,'Wait 30 seconds before another test.');
     saved.tested=now;
     props.setProperty('REMINDER_DEVICE',JSON.stringify(saved));
-    const status=pushSend_(keys,saved.sub,'Test notification. Reminders are connected.','test');
+    const status=pushSend_(keys,saved.sub,'Your reminders are working. 🥐','test');
     return reply(status==='sent',status==='sent'?'Test accepted by the push service.':'Test failed. Check notification access and reconnect.');
   }
   const s=p.subscription, prefs=p.settings;
@@ -818,29 +877,39 @@ function dueReminders_(device,latest,opened,now) {
     const date=day(now);
     const days=(Date.parse(date+'T12:00:00Z')-Date.parse(opened+'T12:00:00Z'))/86400000;
     if(days===prefs.vial && Number(Utilities.formatDate(now,timezone(),'H'))>=9)
-      due.push({kind:'vial',id:opened,body:'The recorded vial was opened '+days+' days ago.'});
+      due.push({kind:'vial',id:opened,body:'Croissant’s Lantus vial is '+days+' days old today. Opened '+
+        Utilities.formatDate(new Date(opened+'T12:00:00Z'),'UTC','MMMM d')+'.'});
   }
   if(!latest||latest.skip||!latest.valid||!latest.time)return due;
   const start=latest.time.getTime();
-  // Do not schedule from a repeated fall-back hour with two possible instants.
-  for(const delta of [-3600000,3600000]){
-    const other=new Date(start+delta);
-    if(Utilities.formatDate(other,timezone(),'yyyy-MM-dd HH:mm')===
-       Utilities.formatDate(latest.time,timezone(),'yyyy-MM-dd HH:mm'))return due;
+  if(ambiguousHour_(latest.time))return due;
+  // A late entry starts only reminders whose target is still ahead at save time.
+  const note=latest.row?.notes?.[CYCLES[latest.cycle].dose-1]||'';
+  let since=device.since;
+  for(const line of note.split('\n')){
+    const match=/^Pastry Protocol event: (\S+) recorded (\S+)$/.exec(line);
+    if(match&&Date.parse(match[1])===start)since=Math.max(since,Date.parse(match[2]));
   }
   const minutes=Math.floor((now.getTime()-start)/60000);
   if(!Number.isFinite(minutes)||minutes<0||minutes>=1440)return due;
   const add=(kind,offset,body)=>{
     // Allow trigger jitter without backfilling a missed reminder hours later.
-    if(minutes>=offset&&minutes<offset+10&&start+offset*60000>=device.since)
+    if(minutes>=offset&&minutes<offset+10&&start+offset*60000>=since)
       due.push({kind,id:String(start),body});
   };
+  const clock=t=>Utilities.formatDate(t,timezone(),'h:mm a');
+  const shot=clock(latest.time);
+  const period=shot.endsWith('AM')?'morning':'evening';
+  const mark=new Date(start+720*60000);
+  const next=clock(mark).endsWith('AM')?'morning':'evening';
+  const hours=Math.floor(minutes/60),rest=minutes%60;
+  const elapsed=hours+' hours'+(rest?' and '+rest+(rest===1?' minute':' minutes'):'');
   if(prefs.before&&minutes<720)add('before',720-prefs.before,
-    'About '+(720-minutes)+' min until the 12-hour mark. Check the log.');
-  if(prefs.mark)add('mark',720,'12 hours have passed since the last recorded shot. Check the log.');
+    'Croissant’s 12-hour mark is coming up at '+clock(mark)+'.');
+  if(prefs.mark)add('mark',720,'It’s been '+elapsed+' since Croissant’s '+period+' shot at '+shot+'.');
   if(prefs.late)add('late',720+prefs.late,
-    'No later shot logged. Check the sheet and your records.');
-  if(prefs.mid)add('mid',prefs.mid*60,'Mid-cycle glucose reminder · +'+prefs.mid+' hours.');
+    'No '+next+' shot logged yet. It’s been '+elapsed+' since her last recorded injection.');
+  if(prefs.mid)add('mid',prefs.mid*60,'Time for Croissant’s +'+prefs.mid+' glucose check. Her '+period+' shot was at '+shot+'.');
   return due;
 }
 

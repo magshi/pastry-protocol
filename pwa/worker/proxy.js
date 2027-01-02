@@ -32,6 +32,14 @@ async function handleLog(request,env,measure){
   if(!p||typeof p!=="object"||Array.isArray(p))return err("Invalid request.");
   if("endpoint" in p||"token" in p||p.action==="connect"||p.action==="disconnect")
     return err("Connection settings are managed on the server.");
+  const historical=p.action==="backdate";
+  if(historical){
+    if(!writes.has(p.entry)||typeof p.occurred_at!=="string"||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:00\.000Z$/.test(p.occurred_at)||
+       !(Date.parse(p.occurred_at)<=Date.now())||typeof p.event_date!=="string"||!/^\d{4}-\d\d-\d\d$/.test(p.event_date))
+      return err("Invalid historical entry.");
+    if(p.entry.endsWith("_insulin")&&p.confirmed_at!==p.occurred_at)return err("Confirm the injection time.");
+    p.action=p.entry;
+  }else if(p.occurred_at!==undefined)return err("Use the backdate action.");
   try{
     const saved=await measure("connection",()=>connection(env,request.headers.get("oai-authenticated-user-id")));
     if(p.action==="connection_status")return json({
@@ -49,6 +57,17 @@ async function handleLog(request,env,measure){
     if(typeof p.value!=="string"||!p.value.trim()||p.value.trim().length>2000)return err("Remark must contain 1 to 2000 characters.");
   }else if(writes.has(p.action)&&(!Number.isFinite(p.value)||p.value<=0||((p.action.endsWith("preshot")||p.action==="mid_cycle")&&!Number.isSafeInteger(p.value))))return err("Invalid reading or dose.");
   const payload={token:p.token,action:p.action,...(writes.has(p.action)?{value:p.action==="remarks"?p.value.trim():p.value}:{})};
+  if(historical){
+    payload.action="backdate";
+    payload.entry=p.action;
+    payload.occurred_at=p.occurred_at;
+    payload.event_date=p.event_date;
+    if(p.action.endsWith("_insulin"))payload.confirmed_at=p.confirmed_at;
+    if(p.action==="mid_cycle"&&p.stage==="commit"){
+      if(!Number.isSafeInteger(p.preview_at)||p.measured_at!==p.occurred_at)return err("Invalid historical confirmation.");
+      payload.preview_at=p.preview_at;
+    }
+  }
   if(p.action==="notifications"){
     if(!env.PWA_TOKEN||!["status","enable","disable","test"].includes(p.operation))return err("Notifications unavailable.");
     payload.operation=p.operation;
@@ -108,6 +127,10 @@ async function handleLog(request,env,measure){
     }
     if(p.action==="mid_cycle"&&p.stage==="preview"&&r.success){
       if(!validPreview(r))return err("Apps Script returned an invalid mid-cycle preview. Nothing was committed.",502);
+      if(historical){
+        if(!Number.isSafeInteger(r.preview_at)||r.measured_at!==p.occurred_at)return err("Invalid historical preview.",502);
+        result.preview_at=r.preview_at;
+      }
       result.measured_at=r.measured_at;result.confirmation=r.confirmation;
     }
     if(p.action==="today"&&r.success){
